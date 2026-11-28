@@ -130,6 +130,50 @@
   }
 }
 
+.conversation-title {
+  overflow: hidden;
+}
+
+.conversation-title-text {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.conversation-item:is(:hover, :has(:focus-visible), [data-menu-open="true"])
+  .conversation-title[data-overflow="true"]
+  .conversation-title-text {
+  overflow: visible;
+  text-overflow: clip;
+  will-change: transform;
+  animation: conversation-title-scroll var(--conversation-title-duration, 8s) ease-in-out infinite;
+}
+
+@keyframes conversation-title-scroll {
+  0%, 10% {
+    transform: translateX(0);
+  }
+  45%, 55% {
+    transform: translateX(var(--conversation-title-distance, 0));
+  }
+  90%, 100% {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conversation-item:is(:hover, :has(:focus-visible), [data-menu-open="true"])
+    .conversation-title[data-overflow="true"]
+    .conversation-title-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    will-change: auto;
+    animation: none;
+    transform: none;
+  }
+}
+
 /* highlight.js token palette — light by default (for #f6f8fa bg), overridden under .dark (for #0d1117 bg) */
 .hljs { color: #24292f; }
 .hljs-comment, .hljs-quote { color: #6e7781; font-style: italic; }

@@ -12,7 +12,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { ChevronRight, Folder, FolderInput, FolderMinus, FolderOpen, Loader2, MoreHorizontal, Pencil, Pin, PinOff, SquarePen, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ConversationTitle } from "./ConversationTitle";
 
 export type ConversationLocation = "pinned" | "project" | "other";
 
@@ -130,12 +131,16 @@ export function ConversationItem({
   onMoveToProject: (projectId: number | null) => void;
   onDelete: () => void;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
     <div
+      data-menu-open={menuOpen}
       className={cn(
-        "group flex cursor-pointer items-center gap-1 py-1.5 pr-2 text-sm hover:bg-muted",
+        "conversation-item group relative flex cursor-pointer items-center gap-1 overflow-hidden py-1.5 pr-2 text-sm hover:bg-muted has-[:focus-visible]:bg-muted",
         location === "project" ? "pl-8" : "px-3",
         active && "bg-muted",
+        menuOpen && "bg-muted",
       )}
       onClick={() => { if (!renaming) onSelect(); }}
     >
@@ -154,70 +159,88 @@ export function ConversationItem({
         />
       ) : (
         <>
-          <span className="flex-1 truncate">{convo.title ?? "新对话"}</span>
-          {busy && <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground" />}
-          {!busy && (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="opacity-0 group-hover:opacity-100"
-              title={location === "pinned" ? "取消钉选" : "钉选"}
-              onClick={(e) => { e.stopPropagation(); onTogglePin(); }}
-            >
-              {location === "pinned" ? <PinOff className="size-3" /> : <Pin className="size-3" />}
-            </Button>
+          <ConversationTitle title={convo.title ?? "新对话"} />
+          {busy && (
+            <Loader2
+              aria-label="正在执行"
+              className={cn(
+                "size-3 shrink-0 animate-spin text-muted-foreground transition-opacity group-hover:opacity-0 group-has-[:focus-visible]:opacity-0 max-md:opacity-0",
+                menuOpen && "opacity-0",
+              )}
+            />
           )}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+          <div
+            className={cn(
+              "pointer-events-none absolute inset-y-0 right-0 flex items-center gap-1 bg-gradient-to-l from-muted via-muted to-transparent pr-2 pl-8 opacity-0 transition-opacity duration-150",
+              "group-hover:pointer-events-auto group-hover:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100",
+              "max-md:pointer-events-auto max-md:opacity-100",
+              menuOpen && "pointer-events-auto opacity-100",
+            )}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {!busy && (
               <Button
                 variant="ghost"
                 size="icon-xs"
-                className="opacity-0 group-hover:opacity-100"
-                onClick={(e) => e.stopPropagation()}
+                title={location === "pinned" ? "取消钉选" : "钉选"}
+                onClick={(e) => { e.stopPropagation(); onTogglePin(); }}
               >
-                <MoreHorizontal className="size-3.5" />
+                {location === "pinned" ? <PinOff className="size-3" /> : <Pin className="size-3" />}
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" onClick={(e) => e.stopPropagation()}>
-              <DropdownMenuItem onClick={onRenameStart}>
-                <Pencil className="size-3.5" />
-                重命名
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onTogglePin}>
-                {convo.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-                {convo.pinned ? "取消钉选" : "钉选"}
-              </DropdownMenuItem>
-              {location === "project" ? (
-                <DropdownMenuItem onClick={() => onMoveToProject(null)}>
-                  <FolderMinus className="size-3.5" />
-                  从项目中移除
+            )}
+            <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  title="更多操作"
+                  aria-label="更多操作"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <MoreHorizontal className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" onClick={(e) => e.stopPropagation()}>
+                <DropdownMenuItem onClick={() => { setMenuOpen(false); onRenameStart(); }}>
+                  <Pencil className="size-3.5" />
+                  重命名
                 </DropdownMenuItem>
-              ) : (
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    <FolderInput className="size-3.5" />
-                    移入项目
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    {projects.length === 0 && (
-                      <DropdownMenuItem disabled>暂无项目</DropdownMenuItem>
-                    )}
-                    {projects.map((p) => (
-                      <DropdownMenuItem key={p.id} onClick={() => onMoveToProject(p.id)}>
-                        <Folder className="size-3.5" />
-                        {p.name}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-              )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                <Trash2 className="size-3.5" />
-                删除
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <DropdownMenuItem onClick={onTogglePin}>
+                  {convo.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+                  {convo.pinned ? "取消钉选" : "钉选"}
+                </DropdownMenuItem>
+                {location === "project" ? (
+                  <DropdownMenuItem onClick={() => onMoveToProject(null)}>
+                    <FolderMinus className="size-3.5" />
+                    从项目中移除
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      <FolderInput className="size-3.5" />
+                      移入项目
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      {projects.length === 0 && (
+                        <DropdownMenuItem disabled>暂无项目</DropdownMenuItem>
+                      )}
+                      {projects.map((p) => (
+                        <DropdownMenuItem key={p.id} onClick={() => onMoveToProject(p.id)}>
+                          <Folder className="size-3.5" />
+                          {p.name}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={onDelete}>
+                  <Trash2 className="size-3.5" />
+                  删除
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </>
       )}
     </div>
