@@ -516,16 +516,7 @@ export function LlmConfigPage() {
                     )}
                   </div>
                 )}
-                <p className="text-xs text-muted-foreground">
-                  {form.retryStrategy === "NONE" && "请求失败后直接返回错误，不会自动重试。"}
-                  {form.retryStrategy === "FIXED" && "按固定间隔重试，不添加随机抖动；时间四舍五入到毫秒。"}
-                  {form.retryStrategy === "EXPONENTIAL" && "初始退避 1 秒并逐次翻倍，包含随机抖动，且受退避上限约束。"}
-                </p>
-                {form.retryStrategy !== "NONE" && (
-                  <p className="text-xs text-muted-foreground">
-                    最大次数不包含首次请求；0 次表示不重试，0 秒表示立即重试。
-                  </p>
-                )}
+
               </TabsContent>
             </div>
           </Tabs>
