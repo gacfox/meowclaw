@@ -5,10 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gacfox.meowclaw.converter.LlmConverter;
 import com.gacfox.meowclaw.dto.model.CreateLlmRequest;
 import com.gacfox.meowclaw.dto.model.LlmDTO;
+import com.gacfox.meowclaw.dto.model.RetryPolicyDTO;
 import com.gacfox.meowclaw.dto.model.UpdateLlmRequest;
 import com.gacfox.meowclaw.entity.Llm;
+import com.gacfox.meowclaw.entity.RetryStrategy;
 import com.gacfox.meowclaw.repository.LlmRepository;
 import com.gacfox.meowclaw.util.JsonUtil;
+import com.gacfox.meowclaw.util.RetryTimeUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +53,7 @@ public class LlmService {
         llm.setTemperature(req.getTemperature());
         llm.setCapabilities(req.getCapabilities());
         llm.setReasoningEffortOptions(normalizeReasoningEffortOptions(req.getReasoningEffortOptions()));
+        applyRetryPolicy(llm, req.getRetryPolicy());
         long now = System.currentTimeMillis();
         llm.setCreatedAt(now);
         llm.setUpdatedAt(now);
@@ -71,6 +75,9 @@ public class LlmService {
         if (req.getReasoningEffortOptions() != null) {
             llm.setReasoningEffortOptions(normalizeReasoningEffortOptions(req.getReasoningEffortOptions()));
         }
+        if (req.getRetryPolicy() != null) {
+            applyRetryPolicy(llm, req.getRetryPolicy());
+        }
         llm.setUpdatedAt(System.currentTimeMillis());
         return llmConverter.toDTO(llmRepository.save(llm));
     }
@@ -80,6 +87,36 @@ public class LlmService {
         Llm llm = llmRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("配置不存在"));
         llmRepository.delete(llm);
+    }
+
+    /**
+     * 校验并整体应用重试配置，持久化统一使用毫秒。
+     */
+    void applyRetryPolicy(Llm llm, RetryPolicyDTO policy) {
+        RetryStrategy strategy = policy == null || policy.getStrategy() == null
+                ? RetryStrategy.NONE : policy.getStrategy();
+        llm.setRetryStrategy(strategy);
+        llm.setFixedDelayMs(null);
+        llm.setMaxBackoffMs(null);
+        if (strategy == RetryStrategy.NONE) {
+            llm.setMaxRetries(0);
+            return;
+        }
+        if (policy.getMaxRetries() == null || policy.getMaxRetries() < 0) {
+            throw new IllegalArgumentException("最大重试次数必须是非负整数");
+        }
+        llm.setMaxRetries(policy.getMaxRetries());
+        if (strategy == RetryStrategy.FIXED) {
+            if (policy.getFixedDelaySeconds() == null) {
+                throw new IllegalArgumentException("固定重试间隔不能为空");
+            }
+            llm.setFixedDelayMs(RetryTimeUtil.toMillis(policy.getFixedDelaySeconds()));
+        } else {
+            if (policy.getMaxBackoffSeconds() == null) {
+                throw new IllegalArgumentException("指数退避上限不能为空");
+            }
+            llm.setMaxBackoffMs(RetryTimeUtil.toMillis(policy.getMaxBackoffSeconds()));
+        }
     }
 
     /**

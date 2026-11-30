@@ -19,7 +19,7 @@ import java.util.List;
 /**
  * LLM调用记录拦截器：分别记录可清理的追踪明细和独立Token统计，
  * 同时累加批次tokens（供上下文水位计算）与输出速度采样。
- * 位于重试拦截器外层，一次逻辑调用（含重试）只记一条记录。
+ * 位于重试拦截器内层，每次实际请求尝试分别记录。
  */
 @Slf4j
 public class LlmCallRecordInterceptor implements LlmInterceptor {

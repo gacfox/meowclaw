@@ -1,3 +1,19 @@
+export type RetryStrategy = "NONE" | "FIXED" | "EXPONENTIAL";
+
+export interface RetryPolicyDTO {
+  strategy: RetryStrategy;
+  maxRetries: number;
+  fixedDelaySeconds: string | null;
+  maxBackoffSeconds: string | null;
+}
+
+export interface RetryPolicyRequest {
+  strategy: RetryStrategy;
+  maxRetries?: number;
+  fixedDelaySeconds?: string;
+  maxBackoffSeconds?: string;
+}
+
 export interface LlmDTO {
   id: number;
   name: string;
@@ -9,6 +25,7 @@ export interface LlmDTO {
   temperature: number | null;
   capabilities: string | null;
   reasoningEffortOptions: string | null;
+  retryPolicy: RetryPolicyDTO;
   createdAt: number;
   updatedAt: number;
 }

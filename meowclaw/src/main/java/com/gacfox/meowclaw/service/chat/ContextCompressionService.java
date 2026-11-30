@@ -20,7 +20,7 @@ import com.gacfox.meowclaw.util.CapabilityUtil;
 import com.gacfox.meowclaw.util.JsonUtil;
 import com.gacfox.proarc.agentic.client.LlmClient;
 import com.gacfox.proarc.agentic.client.OpenAiLlmClient;
-import com.gacfox.proarc.agentic.client.interceptor.builtin.RetryInterceptor;
+import com.gacfox.meowclaw.interceptor.llm.ConfigurableRetryInterceptor;
 import com.gacfox.proarc.agentic.model.ChatRequest;
 import com.gacfox.proarc.agentic.model.openai.ModelInfo;
 import com.gacfox.proarc.agentic.model.openai.ModelResponse;
@@ -221,7 +221,7 @@ public class ContextCompressionService {
                 .httpClient(httpClient)
                 .interceptors(List.of(llmLoggingInterceptor,
                         new LlmCallRecordInterceptor(tokenAccum, llmCallLogService, tokenUsageService, tokenUsageContext, jsonUtil),
-                        new RetryInterceptor()))
+                        new ConfigurableRetryInterceptor(llm)))
                 .build();
     }
 

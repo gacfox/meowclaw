@@ -32,6 +32,8 @@ public class LlmDTO {
     private String capabilities;
     @Schema(description = "可选推理强度配置")
     private String reasoningEffortOptions;
+    @Schema(description = "请求重试策略")
+    private RetryPolicyDTO retryPolicy;
     @Schema(description = "创建时间戳")
     private Long createdAt;
     @Schema(description = "更新时间戳")

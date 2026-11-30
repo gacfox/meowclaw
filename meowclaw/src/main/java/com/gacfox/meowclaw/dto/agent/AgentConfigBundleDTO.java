@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.dto.agent;
 
+import com.gacfox.meowclaw.dto.model.RetryPolicyDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -33,6 +34,7 @@ public class AgentConfigBundleDTO {
         private Integer temperature;
         private String capabilities;
         private String reasoningEffortOptions;
+        private RetryPolicyDTO retryPolicy;
     }
 
     @Getter

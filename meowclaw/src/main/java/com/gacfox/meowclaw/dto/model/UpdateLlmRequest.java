@@ -1,6 +1,7 @@
 package com.gacfox.meowclaw.dto.model;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -44,4 +45,8 @@ public class UpdateLlmRequest {
 
     @Schema(description = "可选推理强度配置")
     private String reasoningEffortOptions;
+
+    @Valid
+    @Schema(description = "请求重试策略，为空时不修改，提供时整体替换")
+    private RetryPolicyDTO retryPolicy;
 }

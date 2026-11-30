@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
-import type { LlmDTO } from "@/types";
+import type { LlmDTO, RetryPolicyRequest, RetryStrategy } from "@/types";
 import { listLlms, createLlm, updateLlm, deleteLlm as apiDeleteLlm } from "@/services/llm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BUILTIN_REASONING_EFFORTS, normalizeReasoningEffortOptions } from "@/lib/reasoningEffort";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -47,9 +48,13 @@ interface LlmFormData {
   temperature: string;
   capabilities: Capability[];
   reasoningEffortOptions: string;
+  retryStrategy: RetryStrategy;
+  maxRetries: string;
+  fixedDelaySeconds: string;
+  maxBackoffSeconds: string;
 }
 
-const emptyForm: LlmFormData = { name: "", endpointUrl: "", sk: "", model: "", maxTokens: "", contextLength: "", temperature: "", capabilities: [], reasoningEffortOptions: "" };
+const emptyForm: LlmFormData = { name: "", endpointUrl: "", sk: "", model: "", maxTokens: "", contextLength: "", temperature: "", capabilities: [], reasoningEffortOptions: "", retryStrategy: "NONE", maxRetries: "3", fixedDelaySeconds: "1", maxBackoffSeconds: "30" };
 
 function parseCapabilities(raw: string | null): Capability[] {
   if (!raw) return [];
@@ -58,6 +63,32 @@ function parseCapabilities(raw: string | null): Capability[] {
 
 function capabilitiesToString(caps: Capability[]): string {
   return caps.join(",");
+}
+
+function buildRetryPolicy(form: LlmFormData): RetryPolicyRequest {
+  if (form.retryStrategy === "NONE") {
+    return { strategy: "NONE" };
+  }
+  if (!/^\d+$/.test(form.maxRetries.trim())) {
+    throw new Error("最大重试次数必须是非负整数");
+  }
+  const maxRetries = Number(form.maxRetries);
+  if (!Number.isSafeInteger(maxRetries) || maxRetries > 2147483647) {
+    throw new Error("最大重试次数超出支持范围");
+  }
+  const decimalPattern = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
+  if (form.retryStrategy === "FIXED") {
+    const fixedDelaySeconds = form.fixedDelaySeconds.trim();
+    if (!decimalPattern.test(fixedDelaySeconds)) {
+      throw new Error("固定重试间隔必须是非负十进制秒数");
+    }
+    return { strategy: "FIXED", maxRetries, fixedDelaySeconds };
+  }
+  const maxBackoffSeconds = form.maxBackoffSeconds.trim();
+  if (!decimalPattern.test(maxBackoffSeconds)) {
+    throw new Error("指数退避上限必须是非负十进制秒数");
+  }
+  return { strategy: "EXPONENTIAL", maxRetries, maxBackoffSeconds };
 }
 
 export function LlmConfigPage() {
@@ -99,16 +130,19 @@ export function LlmConfigPage() {
   const [editing, setEditing] = useState<LlmDTO | null>(null);
   const [form, setForm] = useState<LlmFormData>(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState("basic");
   const [effortToAdd, setEffortToAdd] = useState<string>("medium");
 
   const openCreate = () => {
     setEditing(null);
+    setActiveTab("basic");
     setForm(emptyForm);
     setDialogOpen(true);
   };
 
   const openEdit = (llm: LlmDTO) => {
     setEditing(llm);
+    setActiveTab("basic");
     setForm({
       name: llm.name,
       endpointUrl: llm.endpointUrl,
@@ -119,6 +153,10 @@ export function LlmConfigPage() {
       temperature: llm.temperature != null ? (llm.temperature / 100).toString() : "",
       capabilities: parseCapabilities(llm.capabilities),
       reasoningEffortOptions: llm.reasoningEffortOptions ?? "",
+      retryStrategy: llm.retryPolicy.strategy,
+      maxRetries: llm.retryPolicy.maxRetries.toString(),
+      fixedDelaySeconds: llm.retryPolicy.fixedDelaySeconds ?? "1",
+      maxBackoffSeconds: llm.retryPolicy.maxBackoffSeconds ?? "30",
     });
     setDialogOpen(true);
   };
@@ -147,6 +185,11 @@ export function LlmConfigPage() {
   };
 
   const handleSave = async () => {
+    if (!form.name.trim() || !form.endpointUrl.trim() || !form.model.trim()) {
+      setActiveTab("basic");
+      toast.error("请完整填写配置名称、端点 URL 和模型");
+      return;
+    }
     setSaving(true);
     try {
       const data = {
@@ -161,6 +204,7 @@ export function LlmConfigPage() {
         reasoningEffortOptions: form.reasoningEffortOptions.trim()
           ? JSON.stringify(normalizeReasoningEffortOptions(form.reasoningEffortOptions))
           : "",
+        retryPolicy: buildRetryPolicy(form),
       };
       if (editing) {
         await updateLlm(editing.id, data);
@@ -170,6 +214,13 @@ export function LlmConfigPage() {
       await fetchLlms();
       setDialogOpen(false);
     } catch (err) {
+      if (err instanceof Error) {
+        if (err.message.includes("重试") || err.message.includes("退避")) {
+          setActiveTab("retry");
+        } else if (err.message.includes("思考强度")) {
+          setActiveTab("generation");
+        }
+      }
       toast.error(err instanceof Error ? err.message : "保存失败");
     } finally {
       setSaving(false);
@@ -222,6 +273,12 @@ export function LlmConfigPage() {
         temperature: copyingLlm.temperature ?? undefined,
         capabilities: copyingLlm.capabilities ?? undefined,
         reasoningEffortOptions: copyingLlm.reasoningEffortOptions ?? undefined,
+        retryPolicy: {
+          strategy: copyingLlm.retryPolicy.strategy,
+          maxRetries: copyingLlm.retryPolicy.maxRetries,
+          fixedDelaySeconds: copyingLlm.retryPolicy.fixedDelaySeconds ?? undefined,
+          maxBackoffSeconds: copyingLlm.retryPolicy.maxBackoffSeconds ?? undefined,
+        },
       });
       await fetchLlms();
       setCopyDialogOpen(false);
@@ -319,84 +376,162 @@ export function LlmConfigPage() {
 
       {/* Create / Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-2xl">
+          <DialogHeader className="shrink-0">
             <DialogTitle>{editing ? "编辑配置" : "添加配置"}</DialogTitle>
           </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <Label>配置名称</Label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label>端点 URL</Label>
-              <Input value={form.endpointUrl} onChange={(e) => setForm({ ...form, endpointUrl: e.target.value })} placeholder="https://api.openai.com/v1/chat/completions" />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label>API 密钥 (SK)</Label>
-              <Input type="password" value={form.sk} onChange={(e) => setForm({ ...form, sk: e.target.value })} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label>模型</Label>
-              <Input value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="gpt-4o" />
-            </div>
-            <div className="grid grid-cols-3 gap-4">
-              <div className="flex flex-col gap-2">
-                <Label>上下文长度</Label>
-                <Input type="number" value={form.contextLength} onChange={(e) => setForm({ ...form, contextLength: e.target.value })} />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label>最大输出长度</Label>
-                <Input type="number" value={form.maxTokens} onChange={(e) => setForm({ ...form, maxTokens: e.target.value })} />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label>温度</Label>
-                <Input type="number" step="0.01" min="0" max="2" value={form.temperature} onChange={(e) => setForm({ ...form, temperature: e.target.value })} placeholder="0.70" />
-              </div>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label>能力标签</Label>
-              <div className="flex flex-wrap gap-2">
-                {CAPABILITY_OPTIONS.map((opt) => (
-                  <Button
-                    key={opt.value}
-                    type="button"
-                    size="sm"
-                    variant={form.capabilities.includes(opt.value) ? "default" : "outline"}
-                    onClick={() => toggleCapability(opt.value)}
-                  >
-                    {opt.label}
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label>思考强度可选项</Label>
-              <div className="flex gap-2">
-                <Select value={effortToAdd} onValueChange={setEffortToAdd}>
-                  <SelectTrigger className="w-40">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {BUILTIN_REASONING_EFFORTS.map((effort) => (
-                      <SelectItem key={effort} value={effort}>{effort}</SelectItem>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="min-h-0 flex-1">
+            <TabsList className="grid w-full shrink-0 grid-cols-3">
+              <TabsTrigger value="basic">基本配置</TabsTrigger>
+              <TabsTrigger value="generation">生成与能力</TabsTrigger>
+              <TabsTrigger value="retry">重试策略</TabsTrigger>
+            </TabsList>
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+              <TabsContent value="basic" className="flex flex-col gap-4 pt-2">
+                <div className="flex flex-col gap-2">
+                  <Label>配置名称</Label>
+                  <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>端点 URL</Label>
+                  <Input value={form.endpointUrl} onChange={(e) => setForm({ ...form, endpointUrl: e.target.value })} placeholder="https://api.openai.com/v1/chat/completions" />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>API 密钥 (SK)</Label>
+                  <Input type="password" value={form.sk} onChange={(e) => setForm({ ...form, sk: e.target.value })} />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>模型</Label>
+                  <Input value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="gpt-4o" />
+                </div>
+              </TabsContent>
+              <TabsContent value="generation" className="flex flex-col gap-4 pt-2">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="flex flex-col gap-2">
+                    <Label>上下文长度</Label>
+                    <Input type="number" value={form.contextLength} onChange={(e) => setForm({ ...form, contextLength: e.target.value })} />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label>最大输出长度</Label>
+                    <Input type="number" value={form.maxTokens} onChange={(e) => setForm({ ...form, maxTokens: e.target.value })} />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label>温度</Label>
+                    <Input type="number" step="0.01" min="0" max="2" value={form.temperature} onChange={(e) => setForm({ ...form, temperature: e.target.value })} placeholder="0.70" />
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>能力标签</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {CAPABILITY_OPTIONS.map((opt) => (
+                      <Button
+                        key={opt.value}
+                        type="button"
+                        size="sm"
+                        variant={form.capabilities.includes(opt.value) ? "default" : "outline"}
+                        onClick={() => toggleCapability(opt.value)}
+                      >
+                        {opt.label}
+                      </Button>
                     ))}
-                  </SelectContent>
-                </Select>
-                <Button type="button" variant="outline" onClick={addReasoningEffort}>添加</Button>
-              </div>
-              <Textarea
-                rows={2}
-                value={form.reasoningEffortOptions}
-                onChange={(e) => setForm({ ...form, reasoningEffortOptions: e.target.value })}
-                placeholder='["low","medium","high"]，空则不启用；按强度从低到高排列'
-                className="font-mono text-xs"
-              />
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label>思考强度可选项</Label>
+                  <div className="flex gap-2">
+                    <Select value={effortToAdd} onValueChange={setEffortToAdd}>
+                      <SelectTrigger className="w-40">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BUILTIN_REASONING_EFFORTS.map((effort) => (
+                          <SelectItem key={effort} value={effort}>{effort}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button type="button" variant="outline" onClick={addReasoningEffort}>添加</Button>
+                  </div>
+                  <Textarea
+                    rows={2}
+                    value={form.reasoningEffortOptions}
+                    onChange={(e) => setForm({ ...form, reasoningEffortOptions: e.target.value })}
+                    placeholder='["low","medium","high"]，空则不启用；按强度从低到高排列'
+                    className="font-mono text-xs"
+                  />
+                </div>
+              </TabsContent>
+              <TabsContent value="retry" className="flex flex-col gap-4 pt-2">
+                <div className="flex flex-col gap-2">
+                  <Label>重试策略</Label>
+                  <Select
+                    value={form.retryStrategy}
+                    onValueChange={(value) => setForm({ ...form, retryStrategy: value as RetryStrategy })}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="NONE">不重试</SelectItem>
+                      <SelectItem value="FIXED">固定间隔</SelectItem>
+                      <SelectItem value="EXPONENTIAL">指数退避</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {form.retryStrategy !== "NONE" && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="flex flex-col gap-2">
+                      <Label>最大重试次数</Label>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={form.maxRetries}
+                        onChange={(e) => setForm({ ...form, maxRetries: e.target.value })}
+                      />
+                    </div>
+                    {form.retryStrategy === "FIXED" ? (
+                      <div className="flex flex-col gap-2">
+                        <Label>重试间隔（秒）</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={form.fixedDelaySeconds}
+                          onChange={(e) => setForm({ ...form, fixedDelaySeconds: e.target.value })}
+                          placeholder="0.001"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        <Label>退避上限（秒）</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={form.maxBackoffSeconds}
+                          onChange={(e) => setForm({ ...form, maxBackoffSeconds: e.target.value })}
+                          placeholder="30"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  {form.retryStrategy === "NONE" && "请求失败后直接返回错误，不会自动重试。"}
+                  {form.retryStrategy === "FIXED" && "按固定间隔重试，不添加随机抖动；时间四舍五入到毫秒。"}
+                  {form.retryStrategy === "EXPONENTIAL" && "初始退避 1 秒并逐次翻倍，包含随机抖动，且受退避上限约束。"}
+                </p>
+                {form.retryStrategy !== "NONE" && (
+                  <p className="text-xs text-muted-foreground">
+                    最大次数不包含首次请求；0 次表示不重试，0 秒表示立即重试。
+                  </p>
+                )}
+              </TabsContent>
             </div>
-          </div>
-          <DialogFooter>
+          </Tabs>
+          <DialogFooter className="shrink-0">
             <Button variant="outline" onClick={() => setDialogOpen(false)}>取消</Button>
-            <Button onClick={handleSave} disabled={saving || !form.name || !form.endpointUrl || !form.model}>
+            <Button onClick={handleSave} disabled={saving}>
               {saving ? "保存中..." : "保存"}
             </Button>
           </DialogFooter>

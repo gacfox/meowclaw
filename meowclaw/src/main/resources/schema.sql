@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS mc_llm
     temperature              INT COMMENT '温度参数(×100存储)',
     capabilities             VARCHAR(255) COMMENT '能力标签: vison 图片多模态, reasoning 思考, tool 工具调用',
     reasoning_effort_options TEXT COMMENT '思考强度可选项JSON数组',
+    retry_strategy           VARCHAR(20) DEFAULT 'NONE' NOT NULL COMMENT '重试策略: NONE不重试, FIXED固定间隔, EXPONENTIAL指数退避',
+    max_retries              INT DEFAULT 0 NOT NULL COMMENT '最大额外重试次数，不包含首次请求',
+    fixed_delay_ms           BIGINT COMMENT '固定重试间隔毫秒数',
+    max_backoff_ms           BIGINT COMMENT '指数退避上限毫秒数',
     created_at               BIGINT       NOT NULL COMMENT '创建时间戳',
     updated_at               BIGINT       NOT NULL COMMENT '更新时间戳',
     PRIMARY KEY (id)

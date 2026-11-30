@@ -44,6 +44,19 @@ public class Llm {
     @Column(name = "reasoning_effort_options", columnDefinition = "TEXT")
     private String reasoningEffortOptions;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "retry_strategy", nullable = false, length = 20)
+    private RetryStrategy retryStrategy = RetryStrategy.NONE;
+
+    @Column(name = "max_retries", nullable = false)
+    private Integer maxRetries = 0;
+
+    @Column(name = "fixed_delay_ms")
+    private Long fixedDelayMs;
+
+    @Column(name = "max_backoff_ms")
+    private Long maxBackoffMs;
+
     @Column(name = "created_at", nullable = false)
     private Long createdAt;
 

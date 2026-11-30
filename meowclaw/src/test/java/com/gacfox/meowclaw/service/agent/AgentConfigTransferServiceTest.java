@@ -72,6 +72,9 @@ class AgentConfigTransferServiceTest {
         llm.setEndpointUrl("https://llm.example.com");
         llm.setSk("llm-secret");
         llm.setModel("model-a");
+        llm.setRetryStrategy(RetryStrategy.FIXED);
+        llm.setMaxRetries(3);
+        llm.setFixedDelayMs(1L);
         llm.setCreatedAt(101L);
         llm.setUpdatedAt(102L);
 
@@ -165,6 +168,9 @@ class AgentConfigTransferServiceTest {
             assertThat(item.has("updatedAt")).as(field + " updatedAt").isFalse();
         });
         assertThat(root.at("/llms/0/sk").asText()).isEqualTo("llm-secret");
+        assertThat(root.at("/llms/0/retryPolicy/strategy").asText()).isEqualTo("FIXED");
+        assertThat(root.at("/llms/0/retryPolicy/maxRetries").asInt()).isEqualTo(3);
+        assertThat(root.at("/llms/0/retryPolicy/fixedDelaySeconds").asText()).isEqualTo("0.001");
         assertThat(root.at("/embeddingModels/0/sk").asText()).isEqualTo("embedding-secret");
         assertThat(root.at("/environmentVariables/0/value").asText()).isEqualTo("variable-secret");
         assertThat(root.at("/mcpServices/0/config").asText()).contains("git-mcp");

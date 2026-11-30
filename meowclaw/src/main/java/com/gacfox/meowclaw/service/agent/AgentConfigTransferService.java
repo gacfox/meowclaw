@@ -12,9 +12,11 @@ import com.gacfox.meowclaw.dto.guardrail.GuardrailPolicyDTO;
 import com.gacfox.meowclaw.dto.mcp.McpServiceDTO;
 import com.gacfox.meowclaw.dto.model.EmbeddingModelDTO;
 import com.gacfox.meowclaw.dto.model.LlmDTO;
+import com.gacfox.meowclaw.dto.model.RetryPolicyDTO;
 import com.gacfox.meowclaw.dto.schedule.ScheduledTaskDTO;
 import com.gacfox.meowclaw.entity.*;
 import com.gacfox.meowclaw.repository.*;
+import com.gacfox.meowclaw.util.RetryTimeUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -639,6 +641,9 @@ public class AgentConfigTransferService {
         data.setTemperature(entity.getTemperature());
         data.setCapabilities(entity.getCapabilities());
         data.setReasoningEffortOptions(entity.getReasoningEffortOptions());
+        data.setRetryPolicy(new RetryPolicyDTO(entity.getRetryStrategy(), entity.getMaxRetries(),
+                entity.getFixedDelayMs() == null ? null : RetryTimeUtil.toSeconds(entity.getFixedDelayMs()),
+                entity.getMaxBackoffMs() == null ? null : RetryTimeUtil.toSeconds(entity.getMaxBackoffMs())));
         return data;
     }
 

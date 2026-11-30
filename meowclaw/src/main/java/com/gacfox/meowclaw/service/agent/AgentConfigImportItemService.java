@@ -62,7 +62,7 @@ public class AgentConfigImportItemService {
     public LlmDTO createLlm(AgentConfigBundleDTO.LlmData data) {
         CreateLlmRequest request = new CreateLlmRequest(data.getName(), data.getEndpointUrl(), data.getSk(),
                 data.getModel(), data.getMaxTokens(), data.getContextLength(), data.getTemperature(),
-                data.getCapabilities(), data.getReasoningEffortOptions());
+                data.getCapabilities(), data.getReasoningEffortOptions(), data.getRetryPolicy());
         validate(request);
         return llmService.create(request);
     }
