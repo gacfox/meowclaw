@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.chat;
 
+import com.gacfox.meowclaw.dto.chat.ProcessedImageDTO;
 import com.twelvemonkeys.image.ResampleOp;
 import org.springframework.stereotype.Service;
 
@@ -26,10 +27,10 @@ public class ImagePreprocessingService {
     private static final float[] JPEG_QUALITIES = {0.85f, 0.80f, 0.70f, 0.55f, 0.40f};
     private static final int CACHE_SIZE = 16;
 
-    private final Map<CacheKey, ProcessedImage> cache = Collections.synchronizedMap(
+    private final Map<CacheKey, ProcessedImageDTO> cache = Collections.synchronizedMap(
             new LinkedHashMap<>(CACHE_SIZE, 0.75f, true) {
                 @Override
-                protected boolean removeEldestEntry(Map.Entry<CacheKey, ProcessedImage> eldest) {
+                protected boolean removeEldestEntry(Map.Entry<CacheKey, ProcessedImageDTO> eldest) {
                     return size() > CACHE_SIZE;
                 }
             });
@@ -41,10 +42,10 @@ public class ImagePreprocessingService {
      * @param mimeType 图片MIME类型
      * @return 可直接编码为Data URL的图片
      */
-    public ProcessedImage process(Path source, String mimeType) throws IOException {
+    public ProcessedImageDTO process(Path source, String mimeType) throws IOException {
         Path path = source.toAbsolutePath().normalize();
         CacheKey key = new CacheKey(path, Files.size(path), Files.getLastModifiedTime(path).toMillis(), mimeType);
-        ProcessedImage cached = cache.get(key);
+        ProcessedImageDTO cached = cache.get(key);
         if (cached != null) return cached;
 
         byte[] original = Files.readAllBytes(path);
@@ -66,9 +67,9 @@ public class ImagePreprocessingService {
             throw new IllegalArgumentException("图片像素过大，无法安全处理: " + width + "x" + height);
         }
 
-        ProcessedImage result;
+        ProcessedImageDTO result;
         if (width <= MAX_DIMENSION && height <= MAX_DIMENSION && base64Length(original.length) <= MAX_BASE64_BYTES) {
-            result = new ProcessedImage(original, mimeType);
+            result = new ProcessedImageDTO(original, mimeType);
         } else {
             BufferedImage image = ImageIO.read(new ByteArrayInputStream(original));
             if (image == null) throw new IllegalArgumentException("图片解码失败: " + path);
@@ -83,7 +84,7 @@ public class ImagePreprocessingService {
         return result;
     }
 
-    private ProcessedImage compress(BufferedImage image, String mimeType) throws IOException {
+    private ProcessedImageDTO compress(BufferedImage image, String mimeType) throws IOException {
         BufferedImage current = image;
         while (true) {
             if ("image/png".equals(mimeType) || "image/gif".equals(mimeType)) {
@@ -92,7 +93,7 @@ public class ImagePreprocessingService {
                 if (!ImageIO.write(current, format, output)) throw new IOException("没有可用的图片编码器: " + format);
                 byte[] encoded = output.toByteArray();
                 if (base64Length(encoded.length) <= MAX_BASE64_BYTES) {
-                    return new ProcessedImage(encoded, mimeType);
+                    return new ProcessedImageDTO(encoded, mimeType);
                 }
             } else {
                 BufferedImage rgb = new BufferedImage(current.getWidth(), current.getHeight(), BufferedImage.TYPE_INT_RGB);
@@ -107,7 +108,7 @@ public class ImagePreprocessingService {
                 for (float quality : JPEG_QUALITIES) {
                     byte[] encoded = encodeJpeg(rgb, quality);
                     if (base64Length(encoded.length) <= MAX_BASE64_BYTES) {
-                        return new ProcessedImage(encoded, "image/jpeg");
+                        return new ProcessedImageDTO(encoded, "image/jpeg");
                     }
                 }
             }

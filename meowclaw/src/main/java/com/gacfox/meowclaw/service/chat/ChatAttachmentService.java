@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.chat;
 
+import com.gacfox.meowclaw.dto.chat.ProcessedImageDTO;
 import com.gacfox.meowclaw.dto.chat.ChatAttachmentDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -78,7 +79,7 @@ public class ChatAttachmentService {
                 continue;
             }
             try {
-                ProcessedImage image = imagePreprocessingService.process(
+                ProcessedImageDTO image = imagePreprocessingService.process(
                         file, attachment.getMimeType());
                 parts.add(Map.of(
                         "type", "image_url",

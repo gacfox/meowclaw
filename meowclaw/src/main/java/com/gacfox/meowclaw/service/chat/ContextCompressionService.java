@@ -2,6 +2,7 @@ package com.gacfox.meowclaw.service.chat;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.gacfox.meowclaw.dto.chat.ChatAttachmentDTO;
+import com.gacfox.meowclaw.dto.chat.PromptContextDTO;
 import com.gacfox.meowclaw.entity.ChatEventBatch;
 import com.gacfox.meowclaw.entity.ContextRecap;
 import com.gacfox.meowclaw.entity.Llm;
@@ -97,8 +98,8 @@ public class ContextCompressionService {
             if (skipped.contains(batch.getId())) continue;
             int age = batches.size() - i;
             List<ChatAttachmentDTO> attachments = parseAttachments(batch.getAttachments());
-            PromptContext promptContext = jsonUtil.load(
-                    batch.getPromptContextJson(), PromptContext.class);
+            PromptContextDTO promptContext = jsonUtil.load(
+                    batch.getPromptContextJson(), PromptContextDTO.class);
             String userText = SystemPromptService.renderUserMessage(promptContext, batch.getUserContent());
             Object userMessageContent = userText;
             if (!attachments.isEmpty()) {

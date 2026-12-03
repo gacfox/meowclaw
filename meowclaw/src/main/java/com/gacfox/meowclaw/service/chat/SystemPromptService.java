@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.chat;
 
+import com.gacfox.meowclaw.dto.chat.PromptContextDTO;
 import com.gacfox.meowclaw.entity.Agent;
 import com.gacfox.meowclaw.entity.AgentSubagentRelation;
 import com.gacfox.meowclaw.entity.ChatEventBatch;
@@ -124,14 +125,14 @@ public class SystemPromptService {
     /**
      * 构建当前用户轮次使用的动态上下文
      */
-    public PromptContext buildPromptContext(Agent agent, Long conversationId, String cwd, String memories) {
+    public PromptContextDTO buildPromptContext(Agent agent, Long conversationId, String cwd, String memories) {
         List<ContextRecap> recaps = recapRepository.findByConversationIdOrderByCreatedAtAsc(conversationId);
         List<Long> recapIds = recaps.stream().map(ContextRecap::getId).toList();
         Optional<ChatEventBatch> previousBatch = batchRepository
                 .findFirstByConversationIdAndTypeAndStatusAndPromptContextJsonIsNotNullOrderByCreatedAtDesc(
                         conversationId, "USER", "COMPLETED");
         List<Long> previousRecapIds = previousBatch
-                .map(batch -> jsonUtil.load(batch.getPromptContextJson(), PromptContext.class).getRecapIds())
+                .map(batch -> jsonUtil.load(batch.getPromptContextJson(), PromptContextDTO.class).getRecapIds())
                 .orElse(List.of());
         boolean previousContextCompressed = previousBatch.map(batch -> recaps.stream().anyMatch(recap ->
                 "PROACTIVE".equals(recap.getType())
@@ -177,13 +178,13 @@ public class SystemPromptService {
         boolean hasMemories = memories != null && !memories.isBlank();
         vars.put("hasMemories", hasMemories);
         vars.put("memories", hasMemories ? memories.strip() : null);
-        return new PromptContext(PromptTemplate.build(turnContextTemplate, vars).strip(), recapIds);
+        return new PromptContextDTO(PromptTemplate.build(turnContextTemplate, vars).strip(), recapIds);
     }
 
     /**
      * 将服务端上下文与用户原文组合为模型可见的用户消息
      */
-    public static String renderUserMessage(PromptContext context, String userContent) {
+    public static String renderUserMessage(PromptContextDTO context, String userContent) {
         return context.getContent() + "\n\n<user_request>\n" + userContent + "\n</user_request>";
     }
 

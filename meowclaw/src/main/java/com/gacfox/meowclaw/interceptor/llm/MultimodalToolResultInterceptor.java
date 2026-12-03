@@ -3,7 +3,7 @@ package com.gacfox.meowclaw.interceptor.llm;
 import com.gacfox.meowclaw.service.chat.ImagePreprocessingService;
 import com.gacfox.meowclaw.tool.ImageToolResult;
 import com.gacfox.meowclaw.tool.ImageRef;
-import com.gacfox.meowclaw.service.chat.ProcessedImage;
+import com.gacfox.meowclaw.dto.chat.ProcessedImageDTO;
 import com.gacfox.proarc.agentic.client.interceptor.LlmInterceptor;
 import com.gacfox.proarc.agentic.client.interceptor.LlmInterceptorChain;
 import com.gacfox.proarc.agentic.model.openai.Message;
@@ -64,7 +64,7 @@ public class MultimodalToolResultInterceptor implements LlmInterceptor {
                 continue;
             }
             try {
-                ProcessedImage image = imagePreprocessingService.process(
+                ProcessedImageDTO image = imagePreprocessingService.process(
                         Path.of(ref.getPath()), ref.getMimeType());
                 String dataUrl = image.toDataUrl();
                 expanded.add(toolText(message, ref.getNote()));

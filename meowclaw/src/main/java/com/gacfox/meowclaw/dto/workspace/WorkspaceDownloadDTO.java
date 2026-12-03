@@ -1,4 +1,4 @@
-package com.gacfox.meowclaw.service.workspace;
+package com.gacfox.meowclaw.dto.workspace;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -6,7 +6,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 
 @Getter
 @AllArgsConstructor
-public class WorkspaceDownload {
+public class WorkspaceDownloadDTO {
     private final String filename;
     private final Long contentLength;
     private final StreamingResponseBody body;

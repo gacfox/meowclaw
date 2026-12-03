@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.workspace;
 
+import com.gacfox.meowclaw.dto.workspace.WorkspaceDownloadDTO;
 import com.gacfox.meowclaw.dto.workspace.DownloadTicketDTO;
 import com.gacfox.meowclaw.entity.Agent;
 import com.gacfox.meowclaw.repository.AgentRepository;
@@ -47,7 +48,7 @@ class WorkspaceDownloadServiceTest {
         Files.writeString(workspace.resolve("文件.txt"), "content");
         DownloadTicketDTO ticket = downloadService.prepare(1L, List.of("文件.txt"));
 
-        WorkspaceDownload download = downloadService.open(ticket.getTicket());
+        WorkspaceDownloadDTO download = downloadService.open(ticket.getTicket());
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         download.getBody().writeTo(output);
 
@@ -67,7 +68,7 @@ class WorkspaceDownloadServiceTest {
         Files.writeString(workspace.resolve("root.bin"), "root");
         DownloadTicketDTO ticket = downloadService.prepare(1L, List.of("目录", "root.bin"));
 
-        WorkspaceDownload download = downloadService.open(ticket.getTicket());
+        WorkspaceDownloadDTO download = downloadService.open(ticket.getTicket());
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         download.getBody().writeTo(output);
         Map<String, byte[]> entries = unzip(output.toByteArray());

@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.memory;
 
+import com.gacfox.meowclaw.dto.memory.MemoryNodeEntityWithVectorDTO;
 import com.gacfox.meowclaw.dto.common.Pagination;
 import com.gacfox.meowclaw.dto.memory.MemoryEntityDTO;
 import com.gacfox.meowclaw.dto.memory.MemoryGraphDTO;
@@ -159,11 +160,11 @@ public class MemoryService {
                     if (finalInserted != null) {
                         float[] contentVector = insertVectors.isEmpty() ? null : insertVectors.get(0);
                         luceneWriter.addNode(agentId, finalInserted, contentVector);
-                        List<MemoryNodeEntityWithVector> relationWithVectors = new ArrayList<>();
+                        List<MemoryNodeEntityWithVectorDTO> relationWithVectors = new ArrayList<>();
                         for (int i = 0; i < finalInsertedRelations.size(); i++) {
                             float[] v = insertVectors.isEmpty() || i + 1 >= insertVectors.size()
                                     ? null : insertVectors.get(i + 1);
-                            relationWithVectors.add(new MemoryNodeEntityWithVector(
+                            relationWithVectors.add(new MemoryNodeEntityWithVectorDTO(
                                     finalInsertedRelations.get(i), v));
                         }
                         luceneWriter.addRelations(agentId, relationWithVectors);

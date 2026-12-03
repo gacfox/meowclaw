@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.chat;
 
+import com.gacfox.meowclaw.dto.chat.PromptContextDTO;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -574,7 +575,7 @@ public class ChatService {
             }
         }
 
-        PromptContext promptContext = systemPromptService.buildPromptContext(
+        PromptContextDTO promptContext = systemPromptService.buildPromptContext(
                 agent, conv.getId(), currentCwd, (String) variables.get("recalledMemories"));
         chatPersistenceService.updatePromptContext(batchId, jsonUtil.dump(promptContext));
 

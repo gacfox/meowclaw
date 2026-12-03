@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.guardrail;
 
+import com.gacfox.meowclaw.dto.guardrail.DecisionDTO;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gacfox.meowclaw.util.ToolPathUtil;
@@ -14,7 +15,7 @@ import java.util.Set;
 /**
  * 安全护栏规则引擎：解析策略配置JSON并对工具调用求值
  * <p>
- * 规则自上而下首个命中生效，未命中时使用defaultDecision；tools支持*通配，
+ * 规则自上而下首个命中生效，未命中时使用defaultDecisionDTO；tools支持*通配，
  * paths为Ant风格路径模式且支持${cwd}占位符，路径匹配统一忽略大小写；
  * 不以分隔符开头的相对风格模式会同时匹配绝对路径与相对cwd的路径，避免平台差异导致规则失效
  */
@@ -38,7 +39,7 @@ public class GuardrailPolicyEngine {
     private record Rule(List<String> tools, List<String> paths, String action) {
     }
 
-    private record PolicyConfig(String defaultDecision, List<Rule> rules) {
+    private record PolicyConfig(String defaultDecisionDTO, List<Rule> rules) {
     }
 
     /**
@@ -60,15 +61,15 @@ public class GuardrailPolicyEngine {
      * @param cwd        当前工作目录，用于解析相对路径与${cwd}占位符
      * @return 求值结果
      */
-    public Decision evaluate(String configJson, String toolName, String rawPath, String cwd) {
+    public DecisionDTO evaluate(String configJson, String toolName, String rawPath, String cwd) {
         PolicyConfig config = parse(configJson);
         for (int i = 0; i < config.rules().size(); i++) {
             Rule rule = config.rules().get(i);
             if (matchesAny(rule.tools(), toolName) && matchesPaths(rule, rawPath, cwd)) {
-                return new Decision(rule.action(), i);
+                return new DecisionDTO(rule.action(), i);
             }
         }
-        return new Decision(config.defaultDecision(), -1);
+        return new DecisionDTO(config.defaultDecisionDTO(), -1);
     }
 
     private static boolean matchesAny(List<String> patterns, String value) {
@@ -142,9 +143,9 @@ public class GuardrailPolicyEngine {
         if (root == null || !root.isObject()) {
             throw new IllegalArgumentException("策略配置必须是JSON对象");
         }
-        JsonNode defaultNode = root.get("defaultDecision");
+        JsonNode defaultNode = root.get("defaultDecisionDTO");
         if (defaultNode == null || !defaultNode.isTextual() || !ACTIONS.contains(defaultNode.asText())) {
-            throw new IllegalArgumentException("defaultDecision必填且必须为 allow/ask/deny 之一");
+            throw new IllegalArgumentException("defaultDecisionDTO必填且必须为 allow/ask/deny 之一");
         }
         List<Rule> rules = new ArrayList<>();
         JsonNode rulesNode = root.get("rules");

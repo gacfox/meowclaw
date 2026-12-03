@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.memory;
 
+import com.gacfox.meowclaw.dto.memory.MemoryNodeEntityWithVectorDTO;
 import com.gacfox.meowclaw.entity.MemoryNode;
 import com.gacfox.meowclaw.entity.MemoryNodeEntity;
 import lombok.extern.slf4j.Slf4j;
@@ -69,8 +70,8 @@ public class MemoryLuceneWriter {
         }
     }
 
-    public void addRelations(Long agentId, List<MemoryNodeEntityWithVector> relations) {
-        for (MemoryNodeEntityWithVector rv : relations) {
+    public void addRelations(Long agentId, List<MemoryNodeEntityWithVectorDTO> relations) {
+        for (MemoryNodeEntityWithVectorDTO rv : relations) {
             addRelation(agentId, rv.getRelation(), rv.getDescriptionVector());
         }
     }

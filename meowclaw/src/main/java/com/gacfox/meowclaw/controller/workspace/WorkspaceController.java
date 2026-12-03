@@ -3,11 +3,11 @@ package com.gacfox.meowclaw.controller.workspace;
 import com.gacfox.meowclaw.dto.common.ApiResult;
 import com.gacfox.meowclaw.dto.workspace.*;
 import com.gacfox.meowclaw.service.workspace.WorkspaceDownloadService;
-import com.gacfox.meowclaw.service.workspace.WorkspaceFilePreview;
+import com.gacfox.meowclaw.dto.workspace.WorkspaceFilePreviewDTO;
 import com.gacfox.meowclaw.service.workspace.WorkspaceService;
 import com.gacfox.meowclaw.service.workspace.WorkspaceUploadService;
 import com.gacfox.meowclaw.util.ClientDisconnectUtil;
-import com.gacfox.meowclaw.service.workspace.WorkspaceDownload;
+import com.gacfox.meowclaw.dto.workspace.WorkspaceDownloadDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -63,8 +63,8 @@ public class WorkspaceController {
     public ResponseEntity<StreamingResponseBody> read(@Parameter(description = "智能体 ID") @RequestParam Long agentId,
                                                       @Parameter(description = "文件相对路径") @RequestParam String path,
                                                       @RequestHeader(value = HttpHeaders.RANGE, required = false) String rangeHeader) throws IOException {
-        WorkspaceFilePreview preview = workspaceService.read(agentId, path);
-        if (preview.getKind() != WorkspaceFilePreview.Kind.PDF || rangeHeader == null) {
+        WorkspaceFilePreviewDTO preview = workspaceService.read(agentId, path);
+        if (preview.getKind() != WorkspaceFilePreviewDTO.Kind.PDF || rangeHeader == null) {
             return previewResponse(preview, HttpStatus.OK)
                     .contentLength(preview.getSize())
                     .body(stream(preview.getFile(), 0, preview.getSize()));
@@ -118,7 +118,7 @@ public class WorkspaceController {
     @Operation(summary = "使用一次性票据下载文件或 ZIP")
     @GetMapping("/download-ticket/{ticket}")
     public ResponseEntity<StreamingResponseBody> downloadByTicket(@PathVariable String ticket) {
-        WorkspaceDownload download = downloadService.open(ticket);
+        WorkspaceDownloadDTO download = downloadService.open(ticket);
         ResponseEntity.BodyBuilder response = ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(download.getFilename(), StandardCharsets.UTF_8)
@@ -234,8 +234,8 @@ public class WorkspaceController {
         return ApiResult.success();
     }
 
-    private ResponseEntity.BodyBuilder previewResponse(WorkspaceFilePreview preview, HttpStatus status) {
-        MediaType contentType = preview.getKind() == WorkspaceFilePreview.Kind.TEXT
+    private ResponseEntity.BodyBuilder previewResponse(WorkspaceFilePreviewDTO preview, HttpStatus status) {
+        MediaType contentType = preview.getKind() == WorkspaceFilePreviewDTO.Kind.TEXT
                 ? new MediaType("text", "plain", StandardCharsets.UTF_8)
                 : MediaType.parseMediaType(preview.getMimeType());
         return ResponseEntity.status(status)

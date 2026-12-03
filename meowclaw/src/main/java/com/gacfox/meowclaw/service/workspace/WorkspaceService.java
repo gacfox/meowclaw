@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.workspace;
 
+import com.gacfox.meowclaw.dto.workspace.WorkspaceFilePreviewDTO;
 import com.gacfox.meowclaw.dto.workspace.*;
 import com.gacfox.meowclaw.entity.Agent;
 import com.gacfox.meowclaw.exception.UnsupportedWorkspaceFileTypeException;
@@ -58,7 +59,7 @@ public class WorkspaceService {
         }
     }
 
-    public WorkspaceFilePreview read(Long agentId, String path) throws IOException {
+    public WorkspaceFilePreviewDTO read(Long agentId, String path) throws IOException {
         Path file = resolveFileForDownload(agentId, path);
         long size = Files.size(file);
         String ext = extension(file.getFileName().toString());
@@ -66,16 +67,16 @@ public class WorkspaceService {
             if (size > MAX_IMAGE_BYTES) {
                 throw new IllegalArgumentException("图片过大，暂不支持预览（上限 10MB）");
             }
-            return new WorkspaceFilePreview(file, WorkspaceFilePreview.Kind.IMAGE, IMAGE_MIME.get(ext), size);
+            return new WorkspaceFilePreviewDTO(file, WorkspaceFilePreviewDTO.Kind.IMAGE, IMAGE_MIME.get(ext), size);
         }
         if (TEXT_EXTENSIONS.contains(ext)) {
             if (size > MAX_TEXT_BYTES) {
                 throw new IllegalArgumentException("文件过大，暂不支持预览（上限 2MB）");
             }
-            return new WorkspaceFilePreview(file, WorkspaceFilePreview.Kind.TEXT, "text/plain", size);
+            return new WorkspaceFilePreviewDTO(file, WorkspaceFilePreviewDTO.Kind.TEXT, "text/plain", size);
         }
         if ("pdf".equals(ext)) {
-            return new WorkspaceFilePreview(file, WorkspaceFilePreview.Kind.PDF, "application/pdf", size);
+            return new WorkspaceFilePreviewDTO(file, WorkspaceFilePreviewDTO.Kind.PDF, "application/pdf", size);
         }
         throw new UnsupportedWorkspaceFileTypeException("该文件类型不支持预览");
     }

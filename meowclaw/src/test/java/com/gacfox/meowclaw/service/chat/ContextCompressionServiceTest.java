@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.chat;
 
+import com.gacfox.meowclaw.dto.chat.PromptContextDTO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gacfox.meowclaw.entity.ChatEventBatch;
 import com.gacfox.meowclaw.interceptor.llm.LlmLoggingInterceptor;
@@ -26,7 +27,7 @@ import static org.mockito.Mockito.when;
 
 class ContextCompressionServiceTest {
     @Test
-    void buildMessagesReplaysTheExactPromptContextSnapshot() {
+    void buildMessagesReplaysTheExactPromptContextDTOSnapshot() {
         ChatEventBatchRepository batchRepository = mock(ChatEventBatchRepository.class);
         ContextRecapRepository recapRepository = mock(ContextRecapRepository.class);
         MessageRepository messageRepository = mock(MessageRepository.class);
@@ -36,7 +37,7 @@ class ContextCompressionServiceTest {
                 mock(ChatPersistenceService.class), mock(LlmCallLogService.class), mock(TokenUsageService.class),
                 mock(LlmLoggingInterceptor.class), mock(ChatAttachmentService.class),
                 new ImageToolResult(new ObjectMapper(), jsonUtil), mock(HttpClient.class), jsonUtil);
-        PromptContext promptContext = new PromptContext("<runtime_context>fixed</runtime_context>", List.of(3L));
+        PromptContextDTO promptContext = new PromptContextDTO("<runtime_context>fixed</runtime_context>", List.of(3L));
         ChatEventBatch batch = new ChatEventBatch();
         batch.setId(1L);
         batch.setType("USER");
@@ -68,7 +69,7 @@ class ContextCompressionServiceTest {
                 mock(ChatPersistenceService.class), mock(LlmCallLogService.class), mock(TokenUsageService.class),
                 mock(LlmLoggingInterceptor.class), mock(ChatAttachmentService.class),
                 new ImageToolResult(new ObjectMapper(), jsonUtil), mock(HttpClient.class), jsonUtil);
-        PromptContext promptContext = new PromptContext("<runtime_context>fixed</runtime_context>", List.of());
+        PromptContextDTO promptContext = new PromptContextDTO("<runtime_context>fixed</runtime_context>", List.of());
         List<ChatEventBatch> batches = new ArrayList<>();
         for (int i = 1; i <= batchCount; i++) {
             ChatEventBatch batch = new ChatEventBatch();
@@ -132,7 +133,7 @@ class ContextCompressionServiceTest {
                 mock(ChatPersistenceService.class), mock(LlmCallLogService.class), mock(TokenUsageService.class),
                 mock(LlmLoggingInterceptor.class), mock(ChatAttachmentService.class), imageToolResult,
                 mock(HttpClient.class), jsonUtil);
-        PromptContext promptContext = new PromptContext("<runtime_context>fixed</runtime_context>", List.of());
+        PromptContextDTO promptContext = new PromptContextDTO("<runtime_context>fixed</runtime_context>", List.of());
         List<ChatEventBatch> batches = new ArrayList<>();
         for (int i = 1; i <= batchCount; i++) {
             ChatEventBatch batch = new ChatEventBatch();

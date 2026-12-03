@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.workspace;
 
+import com.gacfox.meowclaw.dto.workspace.WorkspaceFilePreviewDTO;
 import com.gacfox.meowclaw.entity.Agent;
 import com.gacfox.meowclaw.exception.UnsupportedWorkspaceFileTypeException;
 import com.gacfox.meowclaw.repository.AgentRepository;
@@ -77,19 +78,19 @@ class WorkspaceServiceTest {
         Path image = Files.write(tempDir.resolve("pixel.PNG"), imageBytes);
         Path pdf = Files.write(tempDir.resolve("manual.PdF"), new byte[]{2, 3, 4});
 
-        WorkspaceFilePreview textPreview = workspaceService.read(1L, "note.md");
-        WorkspaceFilePreview imagePreview = workspaceService.read(1L, "pixel.PNG");
-        WorkspaceFilePreview pdfPreview = workspaceService.read(1L, "manual.PdF");
+        WorkspaceFilePreviewDTO textPreview = workspaceService.read(1L, "note.md");
+        WorkspaceFilePreviewDTO imagePreview = workspaceService.read(1L, "pixel.PNG");
+        WorkspaceFilePreviewDTO pdfPreview = workspaceService.read(1L, "manual.PdF");
 
-        assertThat(textPreview.getKind()).isEqualTo(WorkspaceFilePreview.Kind.TEXT);
+        assertThat(textPreview.getKind()).isEqualTo(WorkspaceFilePreviewDTO.Kind.TEXT);
         assertThat(textPreview.getMimeType()).isEqualTo("text/plain");
         assertThat(textPreview.getFile()).isEqualTo(text.toRealPath());
         assertThat(textPreview.getSize()).isEqualTo(Files.size(text));
-        assertThat(imagePreview.getKind()).isEqualTo(WorkspaceFilePreview.Kind.IMAGE);
+        assertThat(imagePreview.getKind()).isEqualTo(WorkspaceFilePreviewDTO.Kind.IMAGE);
         assertThat(imagePreview.getMimeType()).isEqualTo("image/png");
         assertThat(Files.readAllBytes(imagePreview.getFile())).containsExactly(imageBytes);
         assertThat(imagePreview.getSize()).isEqualTo(Files.size(image));
-        assertThat(pdfPreview.getKind()).isEqualTo(WorkspaceFilePreview.Kind.PDF);
+        assertThat(pdfPreview.getKind()).isEqualTo(WorkspaceFilePreviewDTO.Kind.PDF);
         assertThat(pdfPreview.getMimeType()).isEqualTo("application/pdf");
         assertThat(pdfPreview.getFile()).isEqualTo(pdf.toRealPath());
         assertThat(pdfPreview.getSize()).isEqualTo(3);

@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.chat;
 
+import com.gacfox.meowclaw.dto.chat.ProcessedImageDTO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -26,7 +27,7 @@ class ImagePreprocessingServiceTest {
         ImageIO.write(new BufferedImage(20, 10, BufferedImage.TYPE_INT_ARGB), "png", file.toFile());
         byte[] original = Files.readAllBytes(file);
 
-        ProcessedImage result = service.process(file, "image/png");
+        ProcessedImageDTO result = service.process(file, "image/png");
 
         assertThat(result.getBytes()).isEqualTo(original);
         assertThat(result.getMimeType()).isEqualTo("image/png");
@@ -37,7 +38,7 @@ class ImagePreprocessingServiceTest {
         Path file = tempDir.resolve("large.png");
         ImageIO.write(new BufferedImage(2500, 1000, BufferedImage.TYPE_INT_ARGB), "png", file.toFile());
 
-        ProcessedImage result = service.process(file, "image/png");
+        ProcessedImageDTO result = service.process(file, "image/png");
         BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(result.getBytes()));
 
         assertThat(result.getMimeType()).isEqualTo("image/png");
@@ -59,7 +60,7 @@ class ImagePreprocessingServiceTest {
         image.setRGB(0, 0, width, height, pixels, 0, width);
         ImageIO.write(image, "jpeg", file.toFile());
 
-        ProcessedImage result = service.process(file, "image/jpeg");
+        ProcessedImageDTO result = service.process(file, "image/jpeg");
         BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(result.getBytes()));
 
         assertThat(result.getMimeType()).isEqualTo("image/jpeg");

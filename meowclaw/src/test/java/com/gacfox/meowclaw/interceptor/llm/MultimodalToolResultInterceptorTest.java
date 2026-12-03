@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gacfox.meowclaw.service.chat.ImagePreprocessingService;
 import com.gacfox.meowclaw.tool.ImageToolResult;
 import com.gacfox.meowclaw.util.JsonUtil;
-import com.gacfox.meowclaw.service.chat.ProcessedImage;
+import com.gacfox.meowclaw.dto.chat.ProcessedImageDTO;
 import com.gacfox.proarc.agentic.client.interceptor.LlmInterceptorChain;
 import com.gacfox.proarc.agentic.model.openai.Message;
 import com.gacfox.proarc.agentic.model.openai.ModelInfo;
@@ -170,7 +170,7 @@ class MultimodalToolResultInterceptorTest {
     void appliesBudgetAcrossUploadedAndReadImages() throws Exception {
         ImagePreprocessingService preprocessing = mock(ImagePreprocessingService.class);
         when(preprocessing.process(any(), any())).thenReturn(
-                new ProcessedImage(new byte[3_000_000], "image/png"));
+                new ProcessedImageDTO(new byte[3_000_000], "image/png"));
         MultimodalToolResultInterceptor budgetInterceptor =
                 new MultimodalToolResultInterceptor(imageToolResult, preprocessing);
         Message uploaded = Message.builder().role(Message.ROLE_USER)

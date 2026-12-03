@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gacfox.meowclaw.entity.GuardrailPolicy;
 import com.gacfox.meowclaw.service.guardrail.GuardrailPolicyEngine;
 import com.gacfox.meowclaw.service.guardrail.GuardrailPolicyService;
-import com.gacfox.meowclaw.service.guardrail.Decision;
+import com.gacfox.meowclaw.dto.guardrail.DecisionDTO;
 import com.gacfox.proarc.agentic.agent.ToolInvocation;
 import com.gacfox.proarc.agentic.agent.interceptor.ToolCallChain;
 import com.gacfox.proarc.agentic.agent.interceptor.ToolCallInterceptor;
@@ -51,7 +51,7 @@ public class GuardrailInterceptor implements ToolCallInterceptor {
         Object conversationId = invocation.getAgentContext().getVariables().get("conversationId");
         Object cwd = invocation.getAgentContext().getVariables().get("cwd");
         GuardrailPolicy policy = guardrailPolicyService.resolvePolicy(((Number) conversationId).longValue());
-        Decision decision = guardrailPolicyEngine.evaluate(
+        DecisionDTO decision = guardrailPolicyEngine.evaluate(
                 policy.getConfigJson(), toolName, extractPath(invocation.getArguments()),
                 cwd instanceof String s ? s : null);
 
@@ -68,7 +68,7 @@ public class GuardrailInterceptor implements ToolCallInterceptor {
             };
         }
         String denied = "Error: this tool call was denied by guardrail policy '" + policy.getName() + "'"
-                + (decision.getMatchedRuleIndex() >= 0 ? " (rule #" + (decision.getMatchedRuleIndex() + 1) + ")" : " (defaultDecision)");
+                + (decision.getMatchedRuleIndex() >= 0 ? " (rule #" + (decision.getMatchedRuleIndex() + 1) + ")" : " (defaultDecisionDTO)");
         log.info("工具调用被策略拒绝: tool={}, conversationId={}, {}", toolName, conversationId, denied);
         return denied;
     }

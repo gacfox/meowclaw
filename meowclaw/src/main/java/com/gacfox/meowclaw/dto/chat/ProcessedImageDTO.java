@@ -1,4 +1,4 @@
-package com.gacfox.meowclaw.service.chat;
+package com.gacfox.meowclaw.dto.chat;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -10,7 +10,7 @@ import java.util.Base64;
  */
 @Getter
 @AllArgsConstructor
-public class ProcessedImage {
+public class ProcessedImageDTO {
     private final byte[] bytes;
     private final String mimeType;
 

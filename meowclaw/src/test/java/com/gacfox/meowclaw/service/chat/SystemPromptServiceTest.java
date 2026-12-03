@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.chat;
 
+import com.gacfox.meowclaw.dto.chat.PromptContextDTO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gacfox.meowclaw.entity.Agent;
 import com.gacfox.meowclaw.entity.AgentSubagentRelation;
@@ -102,7 +103,7 @@ class SystemPromptServiceTest {
         when(recapRepository.findByConversationIdOrderByCreatedAtAsc(1L))
                 .thenReturn(List.of(recap(10L, "旧摘要")));
 
-        PromptContext context = service.buildPromptContext(agent, 1L, workspace.toString(), "记住使用 Maven");
+        PromptContextDTO context = service.buildPromptContext(agent, 1L, workspace.toString(), "记住使用 Maven");
         String message = SystemPromptService.renderUserMessage(context, "分析项目");
 
         assertThat(message).contains("<runtime_context>", workspace.toString(),
@@ -113,7 +114,7 @@ class SystemPromptServiceTest {
 
     @Test
     void promptContextAppendsOnlyNewRecaps() {
-        PromptContext previous = new PromptContext("previous", List.of(10L));
+        PromptContextDTO previous = new PromptContextDTO("previous", List.of(10L));
         ChatEventBatch previousBatch = new ChatEventBatch();
         previousBatch.setPromptContextJson(jsonUtil.dump(previous));
         when(batchRepository.findFirstByConversationIdAndTypeAndStatusAndPromptContextJsonIsNotNullOrderByCreatedAtDesc(
@@ -121,7 +122,7 @@ class SystemPromptServiceTest {
         when(recapRepository.findByConversationIdOrderByCreatedAtAsc(1L))
                 .thenReturn(List.of(recap(10L, "旧摘要"), recap(11L, "新增摘要")));
 
-        PromptContext context = service.buildPromptContext(agent, 1L, workspace.toString(), null);
+        PromptContextDTO context = service.buildPromptContext(agent, 1L, workspace.toString(), null);
 
         assertThat(context.getContent()).contains("<recap_update mode=\"append\">", "新增摘要")
                 .doesNotContain("旧摘要");
@@ -130,7 +131,7 @@ class SystemPromptServiceTest {
 
     @Test
     void promptContextReplacesRecapsAfterRollup() {
-        PromptContext previous = new PromptContext("previous", List.of(10L, 11L));
+        PromptContextDTO previous = new PromptContextDTO("previous", List.of(10L, 11L));
         ChatEventBatch previousBatch = new ChatEventBatch();
         previousBatch.setPromptContextJson(jsonUtil.dump(previous));
         when(batchRepository.findFirstByConversationIdAndTypeAndStatusAndPromptContextJsonIsNotNullOrderByCreatedAtDesc(
@@ -138,7 +139,7 @@ class SystemPromptServiceTest {
         when(recapRepository.findByConversationIdOrderByCreatedAtAsc(1L))
                 .thenReturn(List.of(recap(20L, "合并摘要")));
 
-        PromptContext context = service.buildPromptContext(agent, 1L, workspace.toString(), null);
+        PromptContextDTO context = service.buildPromptContext(agent, 1L, workspace.toString(), null);
 
         assertThat(context.getContent()).contains("<recap_update mode=\"replace\">", "合并摘要");
         assertThat(context.getRecapIds()).containsExactly(20L);
@@ -146,7 +147,7 @@ class SystemPromptServiceTest {
 
     @Test
     void promptContextReplacesRecapsWhenPreviousContextWasCompressed() {
-        PromptContext previous = new PromptContext("previous", List.of(10L));
+        PromptContextDTO previous = new PromptContextDTO("previous", List.of(10L));
         ChatEventBatch previousBatch = new ChatEventBatch();
         previousBatch.setId(5L);
         previousBatch.setPromptContextJson(jsonUtil.dump(previous));
@@ -160,7 +161,7 @@ class SystemPromptServiceTest {
         when(recapRepository.findByConversationIdOrderByCreatedAtAsc(1L))
                 .thenReturn(List.of(existing, proactive));
 
-        PromptContext context = service.buildPromptContext(agent, 1L, workspace.toString(), null);
+        PromptContextDTO context = service.buildPromptContext(agent, 1L, workspace.toString(), null);
 
         assertThat(context.getContent()).contains("<recap_update mode=\"replace\">",
                 "仍有效的旧摘要", "主动压缩摘要");
@@ -171,7 +172,7 @@ class SystemPromptServiceTest {
         writeSkill("zeta", "zeta", "最后");
         writeSkill("alpha", "alpha", "最先");
 
-        PromptContext context = service.buildPromptContext(agent, 1L, workspace.toString(), null);
+        PromptContextDTO context = service.buildPromptContext(agent, 1L, workspace.toString(), null);
 
         assertThat(context.getContent()).contains("name=\"alpha\"", "name=\"zeta\"");
         assertThat(context.getContent().indexOf("name=\"alpha\""))

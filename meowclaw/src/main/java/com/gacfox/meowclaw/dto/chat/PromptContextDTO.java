@@ -1,4 +1,4 @@
-package com.gacfox.meowclaw.service.chat;
+package com.gacfox.meowclaw.dto.chat;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -11,7 +11,7 @@ import java.util.List;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class PromptContext {
+public class PromptContextDTO {
     private String content;
     private List<Long> recapIds;
 }

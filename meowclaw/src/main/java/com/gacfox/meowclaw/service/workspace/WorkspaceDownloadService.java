@@ -1,6 +1,7 @@
 package com.gacfox.meowclaw.service.workspace;
 
 import com.gacfox.meowclaw.dto.workspace.DownloadTicketDTO;
+import com.gacfox.meowclaw.dto.workspace.WorkspaceDownloadDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -57,7 +58,7 @@ public class WorkspaceDownloadService {
     /**
      * 原子移除票据，因此即使下载过程中失败，票据也不能再次使用。
      */
-    public WorkspaceDownload open(String ticket) {
+    public WorkspaceDownloadDTO open(String ticket) {
         DownloadTicket downloadTicket = ticket == null ? null : tickets.remove(ticket);
         if (downloadTicket == null || downloadTicket.expiresAt() <= System.currentTimeMillis()) {
             throw new IllegalArgumentException("下载票据无效或已过期");
@@ -70,7 +71,7 @@ public class WorkspaceDownloadService {
             StreamingResponseBody body = singleFile
                     ? outputStream -> Files.copy(validated.get(0).path(), outputStream)
                     : outputStream -> writeZip(downloadTicket.root(), validated, outputStream);
-            return new WorkspaceDownload(downloadTicket.filename(), contentLength, body);
+            return new WorkspaceDownloadDTO(downloadTicket.filename(), contentLength, body);
         } catch (IOException e) {
             throw new IllegalArgumentException("下载来源已变化或不可读", e);
         }

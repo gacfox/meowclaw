@@ -1,4 +1,4 @@
-package com.gacfox.meowclaw.service.workspace;
+package com.gacfox.meowclaw.dto.workspace;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -10,7 +10,7 @@ import java.nio.file.Path;
  */
 @Getter
 @AllArgsConstructor
-public class WorkspaceFilePreview {
+public class WorkspaceFilePreviewDTO {
     private final Path file;
     private final Kind kind;
     private final String mimeType;

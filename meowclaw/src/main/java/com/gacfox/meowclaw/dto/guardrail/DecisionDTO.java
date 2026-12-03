@@ -1,4 +1,4 @@
-package com.gacfox.meowclaw.service.guardrail;
+package com.gacfox.meowclaw.dto.guardrail;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -8,7 +8,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public class Decision {
+public class DecisionDTO {
     /**
      * 决策动作 allow/ask/deny
      */
