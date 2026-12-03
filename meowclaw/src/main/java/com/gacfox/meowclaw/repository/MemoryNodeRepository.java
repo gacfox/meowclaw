@@ -18,12 +18,19 @@ public interface MemoryNodeRepository extends JpaRepository<MemoryNode, Long> {
 
     List<MemoryNode> findByAgentIdAndIdIn(Long agentId, Collection<Long> ids);
 
-    @Query("select n from MemoryNode n where n.agentId = :agentId"
-            + " and (:type is null or n.type = :type)"
-            + " and (:keyword is null or n.content like :keyword)"
-            + " and (:entityId is null or exists (select 1 from MemoryNodeEntity r"
-            + " where r.nodeId = n.id and r.entityId = :entityId))"
-            + " order by n.updatedAt desc")
+    @Query("""
+            select n
+            from MemoryNode n
+            where n.agentId = :agentId
+              and (:type is null or n.type = :type)
+              and (:keyword is null or n.content like :keyword)
+              and (:entityId is null or exists (
+                  select 1
+                  from MemoryNodeEntity r
+                  where r.nodeId = n.id and r.entityId = :entityId
+              ))
+            order by n.updatedAt desc
+            """)
     Page<MemoryNode> search(@Param("agentId") Long agentId, @Param("type") String type,
                             @Param("keyword") String keyword, @Param("entityId") Long entityId,
                             Pageable pageable);

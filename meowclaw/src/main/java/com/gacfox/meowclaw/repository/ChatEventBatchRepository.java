@@ -21,20 +21,35 @@ public interface ChatEventBatchRepository extends JpaRepository<ChatEventBatch, 
 
     boolean existsByConversationIdAndStatus(Long conversationId, String status);
 
-    @Query("select count(b) > 0 from ChatEventBatch b where b.status = 'RUNNING'"
-            + " and b.conversationId in (select c.id from Conversation c where c.projectId = :projectId)")
+    @Query("""
+            select count(b) > 0
+            from ChatEventBatch b
+            where b.status = 'RUNNING'
+              and b.conversationId in (
+                  select c.id from Conversation c where c.projectId = :projectId
+              )
+            """)
     boolean existsRunningByProjectId(@Param("projectId") Long projectId);
 
-    @Query("select b from ChatEventBatch b where b.type = 'USER'"
-            + " and exists (select l.id from LlmCallLog l where l.batchId = b.id and l.purpose = 'agent')"
-            + " and (:conversationId is null or b.conversationId = :conversationId)"
-            + " and (:agentId is null or b.conversationId in"
-            + " (select c.id from Conversation c where c.agentId = :agentId))"
-            + " and (:status is null or b.status = :status)"
-            + " and (:keyword is null or b.userContent like :keyword)"
-            + " and (:startTime is null or b.createdAt >= :startTime)"
-            + " and (:endTime is null or b.createdAt <= :endTime)"
-            + " order by b.createdAt desc")
+    @Query("""
+            select b
+            from ChatEventBatch b
+            where b.type = 'USER'
+              and exists (
+                  select l.id
+                  from LlmCallLog l
+                  where l.batchId = b.id and l.purpose = 'agent'
+              )
+              and (:conversationId is null or b.conversationId = :conversationId)
+              and (:agentId is null or b.conversationId in (
+                  select c.id from Conversation c where c.agentId = :agentId
+              ))
+              and (:status is null or b.status = :status)
+              and (:keyword is null or b.userContent like :keyword)
+              and (:startTime is null or b.createdAt >= :startTime)
+              and (:endTime is null or b.createdAt <= :endTime)
+            order by b.createdAt desc
+            """)
     Page<ChatEventBatch> searchTraces(@Param("conversationId") Long conversationId,
                                       @Param("agentId") Long agentId,
                                       @Param("status") String status,
@@ -43,8 +58,17 @@ public interface ChatEventBatchRepository extends JpaRepository<ChatEventBatch, 
                                       @Param("endTime") Long endTime,
                                       Pageable pageable);
 
-    @Query("select b.id from ChatEventBatch b where b.id in :ids and b.type = 'USER'"
-            + " and b.status <> 'RUNNING'"
-            + " and exists (select l.id from LlmCallLog l where l.batchId = b.id and l.purpose = 'agent')")
+    @Query("""
+            select b.id
+            from ChatEventBatch b
+            where b.id in :ids
+              and b.type = 'USER'
+              and b.status <> 'RUNNING'
+              and exists (
+                  select l.id
+                  from LlmCallLog l
+                  where l.batchId = b.id and l.purpose = 'agent'
+              )
+            """)
     List<Long> findDeletableTraceIds(@Param("ids") Collection<Long> ids);
 }

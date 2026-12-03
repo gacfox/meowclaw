@@ -9,12 +9,20 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public class ImageRef {
-    /** 图片绝对路径 */
+    /**
+     * 图片绝对路径
+     */
     private final String path;
-    /** 图片MIME类型 */
+    /**
+     * 图片MIME类型
+     */
     private final String mimeType;
-    /** 文件字节数 */
+    /**
+     * 文件字节数
+     */
     private final long bytes;
-    /** 展示给模型与界面的说明文本 */
+    /**
+     * 展示给模型与界面的说明文本
+     */
     private final String note;
 }

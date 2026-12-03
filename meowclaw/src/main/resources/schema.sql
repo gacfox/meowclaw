@@ -26,22 +26,22 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_mc_sys_config_key ON mc_sys_config (config_
 
 CREATE TABLE IF NOT EXISTS mc_llm
 (
-    id                       BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-    name                     VARCHAR(255) NOT NULL COMMENT '配置名称',
-    endpoint_url             VARCHAR(500) NOT NULL COMMENT 'API端点URL',
+    id                       BIGINT                     NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    name                     VARCHAR(255)               NOT NULL COMMENT '配置名称',
+    endpoint_url             VARCHAR(500)               NOT NULL COMMENT 'API端点URL',
     sk                       VARCHAR(255) COMMENT 'API密钥',
-    model                    VARCHAR(100) NOT NULL COMMENT '模型名称',
+    model                    VARCHAR(100)               NOT NULL COMMENT '模型名称',
     max_tokens               INT COMMENT '最大输出token数',
     context_length           INT COMMENT '模型上下文长度',
     temperature              INT COMMENT '温度参数(×100存储)',
     capabilities             VARCHAR(255) COMMENT '能力标签: vison 图片多模态, reasoning 思考, tool 工具调用',
     reasoning_effort_options TEXT COMMENT '思考强度可选项JSON数组',
     retry_strategy           VARCHAR(20) DEFAULT 'NONE' NOT NULL COMMENT '重试策略: NONE不重试, FIXED固定间隔, EXPONENTIAL指数退避',
-    max_retries              INT DEFAULT 0 NOT NULL COMMENT '最大额外重试次数，不包含首次请求',
+    max_retries              INT         DEFAULT 0      NOT NULL COMMENT '最大额外重试次数，不包含首次请求',
     fixed_delay_ms           BIGINT COMMENT '固定重试间隔毫秒数',
     max_backoff_ms           BIGINT COMMENT '指数退避上限毫秒数',
-    created_at               BIGINT       NOT NULL COMMENT '创建时间戳',
-    updated_at               BIGINT       NOT NULL COMMENT '更新时间戳',
+    created_at               BIGINT                     NOT NULL COMMENT '创建时间戳',
+    updated_at               BIGINT                     NOT NULL COMMENT '更新时间戳',
     PRIMARY KEY (id)
 );
 COMMENT ON TABLE mc_llm IS '大语言模型配置表';

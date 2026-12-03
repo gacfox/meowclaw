@@ -58,7 +58,8 @@ class ConfigurableRetryInterceptorTest {
     @Test
     void nonRetryableErrorIsNotRetried() {
         ConfigurableRetryInterceptor interceptor = new ConfigurableRetryInterceptor(
-                llm(RetryStrategy.FIXED, 3, 0), millis -> { });
+                llm(RetryStrategy.FIXED, 3, 0), millis -> {
+        });
         LlmException error = new LlmBadRequestException(
                 "bad request", null, "openai", "test-model", 400, "{}", null);
         BlockingChain chain = new BlockingChain(1, error);
@@ -71,7 +72,8 @@ class ConfigurableRetryInterceptorTest {
     @Test
     void retryExhaustionReportsTotalAttempts() {
         ConfigurableRetryInterceptor interceptor = new ConfigurableRetryInterceptor(
-                llm(RetryStrategy.FIXED, 2, 0), millis -> { });
+                llm(RetryStrategy.FIXED, 2, 0), millis -> {
+        });
         BlockingChain chain = new BlockingChain(3, networkError());
 
         assertThatThrownBy(() -> interceptor.interceptBlocking(REQUEST, MODEL_INFO, chain))

@@ -9,9 +9,13 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public class Decision {
-    /** 决策动作 allow/ask/deny */
+    /**
+     * 决策动作 allow/ask/deny
+     */
     private final String action;
-    /** 命中规则的下标，-1表示未命中规则使用默认决策 */
+    /**
+     * 命中规则的下标，-1表示未命中规则使用默认决策
+     */
     private final int matchedRuleIndex;
 
     public boolean isAllow() {

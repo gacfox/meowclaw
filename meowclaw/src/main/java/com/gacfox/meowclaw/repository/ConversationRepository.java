@@ -30,14 +30,17 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
     @Query("UPDATE Conversation c SET c.guardrailPolicyId = null WHERE c.guardrailPolicyId = :policyId")
     int clearGuardrailPolicy(@Param("policyId") Long policyId);
 
-    @Query("SELECT c FROM Conversation c "
-            + "WHERE (:type IS NULL OR c.type = :type) "
-            + "AND (:agentId IS NULL OR c.agentId = :agentId) "
-            + "AND (:keyword IS NULL OR c.title LIKE :keyword) "
-            + "AND (:startTime IS NULL OR c.updatedAt >= :startTime) "
-            + "AND (:endTime IS NULL OR c.updatedAt <= :endTime) "
-            + "AND (c.type IS NULL OR c.type <> 'SUBAGENT') "
-            + "ORDER BY c.updatedAt DESC")
+    @Query("""
+            SELECT c
+            FROM Conversation c
+            WHERE (:type IS NULL OR c.type = :type)
+              AND (:agentId IS NULL OR c.agentId = :agentId)
+              AND (:keyword IS NULL OR c.title LIKE :keyword)
+              AND (:startTime IS NULL OR c.updatedAt >= :startTime)
+              AND (:endTime IS NULL OR c.updatedAt <= :endTime)
+              AND (c.type IS NULL OR c.type <> 'SUBAGENT')
+            ORDER BY c.updatedAt DESC
+            """)
     Page<Conversation> findHistory(
             @Param("type") String type,
             @Param("agentId") Long agentId,

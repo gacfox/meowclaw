@@ -9,16 +9,28 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public class TokenUsageContext {
-    /** 关联LLM配置ID */
+    /**
+     * 关联LLM配置ID
+     */
     private final Long llmId;
-    /** 关联智能体ID */
+    /**
+     * 关联智能体ID
+     */
     private final Long agentId;
-    /** 关联会话ID */
+    /**
+     * 关联会话ID
+     */
     private final Long conversationId;
-    /** 关联批次ID */
+    /**
+     * 关联批次ID
+     */
     private final Long batchId;
-    /** 模型名快照 */
+    /**
+     * 模型名快照
+     */
     private final String model;
-    /** 调用用途：agent主循环/title标题/recap摘要/memory记忆 */
+    /**
+     * 调用用途：agent主循环/title标题/recap摘要/memory记忆
+     */
     private final String purpose;
 }
