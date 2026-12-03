@@ -142,7 +142,7 @@ class TraceManagementServiceTest {
         assertThat(llmCallLogRepository.findByBatchIdOrderByCreatedAtAsc(batch.getId())).isEmpty();
         assertThat(batchRepository.findById(batch.getId())).isPresent();
         assertThat(chatEventRepository.findByBatchIdOrderByEventOrderAsc(batch.getId())).hasSize(1);
-        assertThat(messageRepository.findByConversationIdOrderByCreatedAtAsc(batch.getConversationId())).hasSize(1);
+        assertThat(messageRepository.findByConversationIdOrderByCreatedAtAscIdAsc(batch.getConversationId())).hasSize(1);
         assertThat(contextRecapRepository.findByConversationIdOrderByCreatedAtAsc(batch.getConversationId())).hasSize(1);
         assertThat(tokenUsageRepository.count()).isEqualTo(1);
         var stats = new TokenUsageService(tokenUsageRepository, llmRepository)

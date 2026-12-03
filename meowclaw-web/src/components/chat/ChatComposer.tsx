@@ -87,6 +87,10 @@ export function ChatComposer({
           );
           if (images.length === 0) return;
           event.preventDefault();
+          if (isRunning) {
+            toast.error("执行中仅支持文本插嘴");
+            return;
+          }
           if (!canVision) {
             toast.error("当前模型不支持图片输入");
             return;
@@ -121,14 +125,14 @@ export function ChatComposer({
                   variant="ghost"
                   size="icon"
                   className="rounded-full text-muted-foreground"
-                  disabled={!canVision}
+                  disabled={!canVision || isRunning}
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Plus className="size-4" />
                 </Button>
               </span>
             </TooltipTrigger>
-            <TooltipContent>{canVision ? "上传图片" : "当前模型不支持图片输入"}</TooltipContent>
+            <TooltipContent>{isRunning ? "执行中仅支持文本插嘴" : canVision ? "上传图片" : "当前模型不支持图片输入"}</TooltipContent>
           </Tooltip>
           {reasoningEffort && (
             <Select value={reasoningEffort} onValueChange={onReasoningEffortChange}>
@@ -161,12 +165,12 @@ export function ChatComposer({
             <ContextUsageGauge promptTokens={contextPromptTokens} contextLength={contextLength} />
           )}
         </div>
-        {isRunning ? (
+        {isRunning && !input.trim() ? (
           <Button variant="destructive" size="icon" className="rounded-full" onClick={onStop} disabled={stopping} title="停止执行">
             {stopping ? <Loader2 className="size-4 animate-spin" /> : <Square className="size-3.5" fill="currentColor" />}
           </Button>
         ) : (
-          <Button size="icon" className="rounded-full" onClick={onSend} disabled={!input.trim() && pendingImages.length === 0} title="发送">
+          <Button size="icon" className="rounded-full" onClick={onSend} disabled={!input.trim() && pendingImages.length === 0} title={isRunning ? "发送插嘴" : "发送"}>
             <ArrowUp className="size-4" />
           </Button>
         )}

@@ -76,6 +76,17 @@ export async function chatStream(conversationId: number, content: string, images
   return res.body!;
 }
 
+export async function submitInterjection(conversationId: number, content: string): Promise<void> {
+  await request<{ interjectionId: string }>(`/api/conversation/${conversationId}/interjections`, {
+    method: "POST",
+    body: JSON.stringify({ content }),
+  });
+}
+
+export async function cancelInterjection(conversationId: number, interjectionId: string) {
+  return request(`/api/conversation/${conversationId}/interjections/${interjectionId}`, { method: "DELETE" });
+}
+
 export async function watchStream(conversationId: number, signal?: AbortSignal): Promise<ReadableStream<Uint8Array>> {
   const token = getToken();
   const headers: Record<string, string> = {};

@@ -248,7 +248,7 @@ interface ConversationTimelineEntry {
 }
 
 interface TimelineGroup {
-  type: "content" | "process" | "terminal";
+  type: "content" | "process" | "terminal" | "user";
   entries: ConversationTimelineEntry[];
 }
 
@@ -270,6 +270,10 @@ export function ConversationTimeline({
     if (entry.type === "tool_result" || entry.type === "subagent") continue;
     if (entry.type === "content") {
       groups.push({ type: "content", entries: [entry] });
+      continue;
+    }
+    if (entry.type === "user_message") {
+      groups.push({ type: "user", entries: [entry] });
       continue;
     }
     if (entry.type === "thinking" || entry.type === "tool_call" || entry.type === "approval") {
@@ -296,6 +300,15 @@ export function ConversationTimeline({
       {groups.map((group, groupIndex) => {
         if (group.type === "content") {
           return <div key={groupIndex} className="min-w-0"><MarkdownRenderer content={group.entries[0].content ?? ""} /></div>;
+        }
+        if (group.type === "user") {
+          return (
+            <div key={groupIndex} className="flex justify-end">
+              <div className="max-w-[95%] whitespace-pre-wrap break-words rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground sm:max-w-[80%] sm:px-4">
+                {group.entries[0].content}
+              </div>
+            </div>
+          );
         }
         if (group.type === "terminal") {
           const event = group.entries[0];

@@ -133,6 +133,7 @@ public class ChatService {
      */
     private static final class ActiveRun {
         private final Sinks.Many<ChatEventDTO> sink = Sinks.many().replay().all();
+        private final InterjectionQueue interjections = new InterjectionQueue();
         private final AtomicBoolean stopRequested = new AtomicBoolean();
         private final AtomicInteger eventOrder = new AtomicInteger(0);
         private volatile AgentContext context;
@@ -182,6 +183,68 @@ public class ChatService {
     }
 
     /**
+     * 受理运行中文本插嘴并广播排队事件。queued事件只存在于当前运行的内存流，实际注入时才持久化
+     *
+     * @return 插嘴ID；会话未运行或已停止受理时返回null
+     */
+    public String interject(Long conversationId, String content) {
+        if (content == null || content.isBlank()) {
+            throw new IllegalArgumentException("插嘴内容不能为空");
+        }
+        ActiveRun run = activeRuns.get(conversationId);
+        if (run == null) {
+            return null;
+        }
+        synchronized (run.interjections) {
+            PendingInterjection interjection = run.interjections.submit(content.trim());
+            if (interjection == null) {
+                return null;
+            }
+            emitRunEvent(run, ChatEventDTO.builder()
+                    .type("interjection_queued")
+                    .content(interjection.getContent())
+                    .interjectionId(interjection.getId())
+                    .build());
+            return interjection.getId();
+        }
+    }
+
+    /**
+     * 取消仍在队列中的插嘴；已进入注入阶段的消息不能撤回
+     */
+    public boolean cancelInterjection(Long conversationId, String interjectionId) {
+        ActiveRun run = activeRuns.get(conversationId);
+        if (run == null) {
+            return false;
+        }
+        synchronized (run.interjections) {
+            InterjectionCancelResult result = run.interjections.cancel(interjectionId);
+            if (result == InterjectionCancelResult.CANCELLED) {
+                emitRunEvent(run, ChatEventDTO.builder()
+                        .type("interjection_cancelled")
+                        .interjectionId(interjectionId)
+                        .build());
+            }
+            return result == InterjectionCancelResult.CANCELLED
+                    || result == InterjectionCancelResult.ALREADY_CANCELLED;
+        }
+    }
+
+    /**
+     * 关闭插嘴受理并广播所有未注入消息的取消事件
+     */
+    private void closeInterjections(ActiveRun run) {
+        synchronized (run.interjections) {
+            for (PendingInterjection interjection : run.interjections.closeAndCancelAll()) {
+                emitRunEvent(run, ChatEventDTO.builder()
+                        .type("interjection_cancelled")
+                        .interjectionId(interjection.getId())
+                        .build());
+            }
+        }
+    }
+
+    /**
      * 订阅指定会话正在执行中的事件流，用于刷新或切换会话后重连；会话未在执行时返回空流
      */
     public Flux<ChatEventDTO> watch(Long conversationId) {
@@ -206,6 +269,7 @@ public class ChatService {
         if (run == null) {
             return false;
         }
+        closeInterjections(run);
         run.stopRequested.set(true);
         AgentContext context = run.context;
         if (context != null) {
@@ -462,6 +526,7 @@ public class ChatService {
             if (batchId != null) {
                 chatPersistenceService.failBatch(batchId, e.getMessage());
             }
+            closeInterjections(run);
             runSink.tryEmitError(e);
             activeRuns.remove(conversationId);
             subagentRegistry.clear(conversationId);
@@ -516,16 +581,37 @@ public class ChatService {
                 (invocation, policyName, matchedRuleIndex) ->
                         awaitApproval(run, batchId, conversationId, invocation, policyName, matchedRuleIndex),
                 objectMapper, guardrailPolicyEngine);
+        UserInterjectionInterceptor interjectionInterceptor = new UserInterjectionInterceptor(run.interjections,
+                (context, interjection) -> injectInterjection(run, batchId, context, interjection));
         return ReActAgentExecutor.builder()
                 .defaultLlmClient(llmClient)
                 .toolRegistry(toolRegistry)
                 .defaultToolNames(toolNames)
-                .interceptors(List.of(new SubagentJoinInterceptor(subagentRegistry),
+                .interceptors(List.of(new SubagentJoinInterceptor(subagentRegistry), interjectionInterceptor,
                         new LoopIterationReminderInterceptor(), agentLoggingInterceptor))
                 .toolCallInterceptors(List.of(new ToolCallIdStashInterceptor(), guardrailInterceptor))
                 .maxIterations(Integer.MAX_VALUE)
                 .convergenceMode(ConvergenceMode.NO_TOOL_CALL)
                 .build();
+    }
+
+    /**
+     * 将插嘴加入实际模型上下文，并持久化、广播正式用户消息事件
+     */
+    private void injectInterjection(ActiveRun run, Long batchId, AgentContext context,
+                                    PendingInterjection interjection) {
+        context.getMessages().add(Message.builder()
+                .role(Message.ROLE_USER)
+                .content(interjection.getContent())
+                .build());
+        Long eventId = chatPersistenceService.saveChatEvent(batchId, run.eventOrder.getAndIncrement(),
+                "user_message", interjection.getContent(), null, null, null);
+        emitRunEvent(run, ChatEventDTO.builder()
+                .id(eventId)
+                .type("user_message")
+                .content(interjection.getContent())
+                .interjectionId(interjection.getId())
+                .build());
     }
 
     private AgentContext buildAgentContext(Long batchId, Agent agent, Conversation conv, Llm llm, String userContent,
@@ -665,10 +751,9 @@ public class ChatService {
                             .content(response.getContent())
                             .build();
                 })
-                .publishOn(Schedulers.boundedElastic())
+                // 保持在执行线程串行处理，避免直接注入的user_message越过仍在异步管线中的前序事件
                 .doOnNext(event -> {
-                    if ("completed".equals(event.getType()) && isFirstBatch
-                            && completedContent.get() == null && event.getContent() != null) {
+                    if ("completed".equals(event.getType()) && isFirstBatch && event.getContent() != null) {
                         completedContent.set(event.getContent());
                     }
                     if ("thinking_delta".equals(event.getType()) || "content_delta".equals(event.getType())
@@ -734,6 +819,7 @@ public class ChatService {
                 })
                 .doOnError(e -> {
                     log.error("Chat execution error for conversation {}", conversationId, e);
+                    closeInterjections(run);
                     chatPersistenceService.failBatch(batchId, e.getMessage());
                 })
                 .subscribe(event -> emitRunEvent(run, event),
@@ -743,6 +829,7 @@ public class ChatService {
                             subagentRegistry.clear(conversationId);
                         },
                         () -> {
+                            closeInterjections(run);
                             sink.tryEmitComplete();
                             activeRuns.remove(conversationId);
                             subagentRegistry.clear(conversationId);

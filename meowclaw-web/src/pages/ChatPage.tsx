@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import type { AgentDTO, ConversationDTO, ChatEventBatchDTO, ChatEventDTO, PageResult, LlmDTO, GuardrailPolicyDTO, ProjectDTO } from "@/types";
 import { listAgents } from "@/services/agent";
 import { listLlms } from "@/services/llm";
-import { listConversations, createConversation, getConversation, deleteConversation, renameConversation, listBatches, chatStream, watchStream, listRunningConversations, stopChat, truncateAfterBatch, waitForTitle, listSidebarGroups, pinConversation, moveConversationToProject } from "@/services/conversation";
+import { listConversations, createConversation, getConversation, deleteConversation, renameConversation, listBatches, chatStream, watchStream, listRunningConversations, stopChat, truncateAfterBatch, waitForTitle, listSidebarGroups, pinConversation, moveConversationToProject, submitInterjection, cancelInterjection } from "@/services/conversation";
 import { createProject, updateProject, deleteProject } from "@/services/project";
 import { listGuardrailPolicies, setConversationGuardrailPolicy, decideApproval } from "@/services/guardrail";
 import { readSelectedAgentId, writeSelectedAgentId } from "@/lib/selectedAgent";
@@ -25,6 +25,7 @@ import { Alert, AlertTitle, AlertDescription, AlertAction } from "@/components/u
 import { motion, AnimatePresence } from "framer-motion";
 import { BatchBubble, ConversationTimeline } from "@/components/chat/ChatEventBubble";
 import { ChatComposer, type ChatPendingImage } from "@/components/chat/ChatComposer";
+import { PendingInterjections, type PendingInterjectionItem } from "@/components/chat/PendingInterjections";
 import { parseApprovalContent } from "@/lib/approval";
 import type { ApprovalContent } from "@/lib/approval";
 import { parseSubagentContent } from "@/lib/subagent";
@@ -58,7 +59,7 @@ function toWorkspaceRelativePath(workspaceFolder: string | null | undefined, pat
 }
 
 interface StreamStep {
-  type: "thinking" | "content" | "tool_call" | "approval";
+  type: "thinking" | "content" | "tool_call" | "approval" | "user_message";
   content?: string;
   toolCallId?: string;
   name?: string;
@@ -114,6 +115,7 @@ export function ChatPage() {
   const [loadingBatches, setLoadingBatches] = useState(false);
 
   const [input, setInput] = useState("");
+  const [pendingInterjections, setPendingInterjections] = useState<Record<number, PendingInterjectionItem[]>>({});
   const [generatingTitleId, setGeneratingTitleId] = useState<number | null>(null);
   const [optimisticContent, setOptimisticContent] = useState<string | null>(null);
   const [optimisticImages, setOptimisticImages] = useState<string[]>([]);
@@ -269,6 +271,13 @@ export function ChatPage() {
       const finishedIds = [...runningConvoIdsRef.current].filter((id) => !merged.has(id));
       runningConvoIdsRef.current = merged;
       setRunningConvoIds(merged);
+      if (finishedIds.length > 0) {
+        setPendingInterjections((previous) => {
+          const next = { ...previous };
+          for (const convoId of finishedIds) next[convoId] = [];
+          return next;
+        });
+      }
       for (const convoId of finishedIds) {
         setGeneratingTitleId(convoId);
         waitForTitle(convoId).then((title) => {
@@ -298,6 +307,21 @@ export function ChatPage() {
       deltaFlushTimerRef.current = null;
     }
     pendingDeltasRef.current = [];
+  }
+
+  function addPendingInterjection(convoId: number, id: string, content: string) {
+    setPendingInterjections((previous) => {
+      const current = previous[convoId] ?? [];
+      if (current.some((item) => item.id === id)) return previous;
+      return { ...previous, [convoId]: [...current, { id, content }] };
+    });
+  }
+
+  function removePendingInterjection(convoId: number, id: string) {
+    setPendingInterjections((previous) => ({
+      ...previous,
+      [convoId]: (previous[convoId] ?? []).filter((item) => item.id !== id),
+    }));
   }
 
   function flushStreamDeltas() {
@@ -374,6 +398,7 @@ export function ChatPage() {
 
   const finishStream = (convoId: number) => {
     clearPendingStreamDeltas();
+    setPendingInterjections((previous) => ({ ...previous, [convoId]: [] }));
     if (streamConvoIdRef.current === convoId) {
       setStreamConvoId(null);
       setOptimisticContent(null);
@@ -512,6 +537,8 @@ export function ChatPage() {
         if (runningBatch) {
           setRunningConvoIds((prev) => new Set(prev).add(convoId));
           attachWatch(convoId, runningBatch);
+        } else {
+          setPendingInterjections((previous) => ({ ...previous, [convoId]: [] }));
         }
       })
       .finally(() => setLoadingBatches(false));
@@ -824,6 +851,7 @@ export function ChatPage() {
     followOutputRef.current = true;
     setShowJumpToLatest(false);
     setStreamConvoId(chatConvoId);
+    setPendingInterjections((previous) => ({ ...previous, [chatConvoId]: [] }));
     setOptimisticContent(content);
     setOptimisticImages(images);
     setStreamContent("");
@@ -877,13 +905,43 @@ export function ChatPage() {
     }
   };
 
-  const handleSend = () => {
-    if ((!input.trim() && pendingImages.length === 0) || !selectedConvoId || isCurrentConvoRunning) return;
+  const handleSend = async () => {
+    if ((!input.trim() && pendingImages.length === 0) || !selectedConvoId) return;
     const content = input.trim();
+    const convoId = selectedConvoId;
+    if (isCurrentConvoRunning) {
+      if (!content) return;
+      if (pendingImages.length > 0) {
+        toast.error("执行中仅支持文本插嘴，请先移除图片");
+        return;
+      }
+      setInput("");
+      try {
+        await submitInterjection(convoId, content);
+      } catch (e) {
+        if (selectedConvoIdRef.current === convoId) {
+          setInput((current) => current ? `${content}\n${current}` : content);
+        }
+        toast.error(e instanceof Error ? e.message : "插嘴发送失败");
+      }
+      return;
+    }
     const images = pendingImages.map((p) => p.dataUrl);
     setInput("");
     setPendingImages([]);
     triggerChat(content, images);
+  };
+
+  const handleCancelInterjection = async (interjectionId: string) => {
+    if (selectedConvoId == null) return;
+    const convoId = selectedConvoId;
+    try {
+      await cancelInterjection(convoId, interjectionId);
+      removePendingInterjection(convoId, interjectionId);
+      toast.success("已取消插嘴");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "取消插嘴失败");
+    }
   };
 
   const handleStop = async () => {
@@ -979,6 +1037,19 @@ export function ChatPage() {
 
   const handleStreamEvent = (convoId: number, event: ChatEventDTO) => {
     switch (event.type) {
+      case "interjection_queued":
+        if (event.interjectionId && event.content) {
+          addPendingInterjection(convoId, event.interjectionId, event.content);
+        }
+        break;
+      case "interjection_cancelled":
+        if (event.interjectionId) removePendingInterjection(convoId, event.interjectionId);
+        break;
+      case "user_message":
+        flushStreamDeltas();
+        if (event.interjectionId) removePendingInterjection(convoId, event.interjectionId);
+        setStreamSteps((prev) => [...prev, { type: "user_message", content: event.content ?? "" }]);
+        break;
       case "thinking":
         flushStreamDeltas();
         if (event.content) setStreamSteps((prev) => [...prev, { type: "thinking", content: event.content! }]);
@@ -1141,28 +1212,36 @@ export function ChatPage() {
   };
 
   const composer = (
-    <ChatComposer
-      pendingImages={pendingImages}
-      input={input}
-      canVision={canVision}
-      isRunning={isCurrentConvoRunning}
-      stopping={stopping}
-      reasoningEffort={reasoningEffort}
-      effortOptions={effortOptions}
-      policies={policies}
-      currentGuardrailPolicyId={currentGuardrailPolicyId}
-      showContextUsage={!showHero && contextPromptTokens > 0 && usageContextLength > 0}
-      contextPromptTokens={contextPromptTokens}
-      contextLength={usageContextLength}
-      textareaRef={composerTextareaRef}
-      onInputChange={setInput}
-      onRemoveImage={(index) => setPendingImages((previous) => previous.filter((_, i) => i !== index))}
-      onFilesSelected={(files) => void handleImageSelect(files)}
-      onSend={handleSend}
-      onStop={() => void handleStop()}
-      onReasoningEffortChange={handleReasoningEffortChange}
-      onPolicyChange={(value) => void handlePolicyChange(value)}
-    />
+    <>
+      {selectedConvoId != null && (pendingInterjections[selectedConvoId]?.length ?? 0) > 0 && (
+        <PendingInterjections
+          items={pendingInterjections[selectedConvoId]}
+          onCancel={handleCancelInterjection}
+        />
+      )}
+      <ChatComposer
+        pendingImages={pendingImages}
+        input={input}
+        canVision={canVision}
+        isRunning={isCurrentConvoRunning}
+        stopping={stopping}
+        reasoningEffort={reasoningEffort}
+        effortOptions={effortOptions}
+        policies={policies}
+        currentGuardrailPolicyId={currentGuardrailPolicyId}
+        showContextUsage={!showHero && contextPromptTokens > 0 && usageContextLength > 0}
+        contextPromptTokens={contextPromptTokens}
+        contextLength={usageContextLength}
+        textareaRef={composerTextareaRef}
+        onInputChange={setInput}
+        onRemoveImage={(index) => setPendingImages((previous) => previous.filter((_, i) => i !== index))}
+        onFilesSelected={(files) => void handleImageSelect(files)}
+        onSend={() => void handleSend()}
+        onStop={() => void handleStop()}
+        onReasoningEffortChange={handleReasoningEffortChange}
+        onPolicyChange={(value) => void handlePolicyChange(value)}
+      />
+    </>
   );
 
   return (

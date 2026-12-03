@@ -251,7 +251,7 @@ public class ContextCompressionService {
         return content;
     }
 
-    private String batchText(ChatEventBatch batch, Map<Long, List<Message>> messagesByBatch) {
+    String batchText(ChatEventBatch batch, Map<Long, List<Message>> messagesByBatch) {
         StringBuilder text = new StringBuilder();
         text.append("=== Batch ").append(batch.getId()).append(" ===\n");
         text.append("【用户】\n").append(batch.getUserContent());
@@ -288,6 +288,14 @@ public class ContextCompressionService {
                         text.append("工具调用：").append(message.getToolCallsJson()).append("\n");
                     }
                 }
+            } else if ("user".equals(message.getRole())) {
+                text.append("追加用户消息：");
+                if (message.getContent() != null && !message.getContent().isBlank()) {
+                    text.append(message.getContent());
+                } else {
+                    text.append("(无内容)");
+                }
+                text.append("\n");
             } else if ("tool".equals(message.getRole())) {
                 text.append("工具返回（callId=").append(message.getToolCallId()).append("）：");
                 if (message.getContent() != null && !message.getContent().isBlank()) {
@@ -303,7 +311,7 @@ public class ContextCompressionService {
 
     private Map<Long, List<Message>> messagesByBatch(Long conversationId) {
         Map<Long, List<Message>> result = new HashMap<>();
-        for (Message message : messageRepository.findByConversationIdOrderByCreatedAtAsc(conversationId)) {
+        for (Message message : messageRepository.findByConversationIdOrderByCreatedAtAscIdAsc(conversationId)) {
             if (message.getBatchId() != null)
                 result.computeIfAbsent(message.getBatchId(), ignored -> new ArrayList<>()).add(message);
         }

@@ -38,6 +38,7 @@ export interface ChatEventDTO {
   toolName: string | null;
   toolCallId: string | null;
   toolArguments: string | null;
+  interjectionId?: string | null;
   contextPromptTokens?: number | null;
   contextLength?: number | null;
 }

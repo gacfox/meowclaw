@@ -20,6 +20,7 @@ import reactor.netty.http.client.HttpClient;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -47,7 +48,7 @@ class ContextCompressionServiceTest {
         batch.setPromptContextJson(jsonUtil.dump(promptContext));
         when(batchRepository.findByConversationIdOrderByCreatedAtAsc(9L)).thenReturn(List.of(batch));
         when(recapRepository.findByConversationIdOrderByCreatedAtAsc(9L)).thenReturn(List.of());
-        when(messageRepository.findByConversationIdOrderByCreatedAtAsc(9L)).thenReturn(List.of());
+        when(messageRepository.findByConversationIdOrderByCreatedAtAscIdAsc(9L)).thenReturn(List.of());
 
         List<Message> messages = service.buildMessages(9L);
 
@@ -100,7 +101,7 @@ class ContextCompressionServiceTest {
         answer.setBatchId(1L);
         answer.setRole("assistant");
         answer.setContent(answerContent);
-        when(messageRepository.findByConversationIdOrderByCreatedAtAsc(9L))
+        when(messageRepository.findByConversationIdOrderByCreatedAtAscIdAsc(9L))
                 .thenReturn(List.of(intermediate, tool, answer));
 
         List<Message> messages = service.buildMessages(9L);
@@ -151,7 +152,7 @@ class ContextCompressionServiceTest {
         tool.setBatchId(1L);
         tool.setRole("tool");
         tool.setContent(imageToolResult.build(Path.of("old.png"), "image/png", 3));
-        when(messageRepository.findByConversationIdOrderByCreatedAtAsc(9L)).thenReturn(List.of(tool));
+        when(messageRepository.findByConversationIdOrderByCreatedAtAscIdAsc(9L)).thenReturn(List.of(tool));
 
         List<Message> messages = service.buildMessages(9L);
 
@@ -164,5 +165,35 @@ class ContextCompressionServiceTest {
                     .doesNotContain(ImageToolResult.MARKER_PREFIX)
                     .contains("历史图片不再随请求携带");
         }
+    }
+
+    @Test
+    void compressionSourceIncludesInterjectionsInMessageOrder() {
+        JsonUtil jsonUtil = new JsonUtil(new ObjectMapper());
+        ContextCompressionService service = new ContextCompressionService(
+                mock(ChatEventBatchRepository.class), mock(ContextRecapRepository.class), mock(MessageRepository.class),
+                mock(ChatPersistenceService.class), mock(LlmCallLogService.class), mock(TokenUsageService.class),
+                mock(LlmLoggingInterceptor.class), mock(ChatAttachmentService.class),
+                new ImageToolResult(new ObjectMapper(), jsonUtil), mock(HttpClient.class), jsonUtil);
+        ChatEventBatch batch = new ChatEventBatch();
+        batch.setId(1L);
+        batch.setUserContent("原始任务");
+        com.gacfox.meowclaw.entity.Message before = new com.gacfox.meowclaw.entity.Message();
+        before.setRole("assistant");
+        before.setContent("插嘴前正文");
+        com.gacfox.meowclaw.entity.Message interjection = new com.gacfox.meowclaw.entity.Message();
+        interjection.setRole("user");
+        interjection.setContent("新增约束");
+        com.gacfox.meowclaw.entity.Message after = new com.gacfox.meowclaw.entity.Message();
+        after.setRole("assistant");
+        after.setContent("插嘴后正文");
+
+        String text = service.batchText(batch, Map.of(1L, List.of(before, interjection, after)));
+
+        assertThat(text).contains("助手正文：插嘴前正文", "追加用户消息：新增约束", "助手正文：插嘴后正文");
+        assertThat(text.indexOf("助手正文：插嘴前正文"))
+                .isLessThan(text.indexOf("追加用户消息：新增约束"));
+        assertThat(text.indexOf("追加用户消息：新增约束"))
+                .isLessThan(text.indexOf("助手正文：插嘴后正文"));
     }
 }

@@ -132,6 +132,25 @@ public class ConversationController {
         return chatService.chat(id, req.getContent(), req.getImages(), req.getReasoningEffort());
     }
 
+    @Operation(summary = "向运行中的会话提交文本插嘴")
+    @PostMapping("/{id}/interjections")
+    public ApiResult<InterjectionResponse> interject(@Parameter(description = "会话 ID") @PathVariable Long id,
+                                                      @RequestBody InterjectionRequest req) {
+        String interjectionId = chatService.interject(id, req.getContent());
+        return interjectionId != null
+                ? ApiResult.success(new InterjectionResponse(interjectionId))
+                : ApiResult.failure("会话未在执行中或已结束");
+    }
+
+    @Operation(summary = "取消尚未注入的用户插嘴")
+    @DeleteMapping("/{id}/interjections/{interjectionId}")
+    public ApiResult<?> cancelInterjection(@Parameter(description = "会话 ID") @PathVariable Long id,
+                                           @Parameter(description = "插嘴 ID") @PathVariable String interjectionId) {
+        return chatService.cancelInterjection(id, interjectionId)
+                ? ApiResult.success()
+                : ApiResult.failure("插嘴不存在或已注入，无法取消");
+    }
+
     @Operation(summary = "订阅会话执行事件")
     @GetMapping(value = "/{id}/watch", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<ChatEventDTO> watch(@Parameter(description = "会话 ID") @PathVariable Long id) {
