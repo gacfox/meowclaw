@@ -33,12 +33,12 @@ class GuardrailPolicyEngineTest {
         return guardrailPolicyEngine.evaluate(config, toolName, rawPath, cwd());
     }
 
-    private static String config(String defaultDecisionDTO, String rules) {
-        return "{\"defaultDecisionDTO\":\"" + defaultDecisionDTO + "\",\"rules\":" + rules + "}";
+    private static String config(String defaultDecision, String rules) {
+        return "{\"defaultDecision\":\"" + defaultDecision + "\",\"rules\":" + rules + "}";
     }
 
     @Test
-    void fallsBackToDefaultDecisionDTOWhenNoRules() {
+    void fallsBackToDefaultDecisionWhenNoRules() {
         DecisionDTO decision = evaluate(config("ask", "[]"), "powershell", null);
 
         assertThat(decision.getAction()).isEqualTo("ask");
@@ -124,12 +124,12 @@ class GuardrailPolicyEngineTest {
         assertThatThrownBy(() -> guardrailPolicyEngine.validate("{bad json"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> guardrailPolicyEngine.validate("{\"rules\":[]}"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("defaultDecisionDTO");
-        assertThatThrownBy(() -> guardrailPolicyEngine.validate("{\"defaultDecisionDTO\":\"allow\",\"rules\":{}}"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("defaultDecision");
+        assertThatThrownBy(() -> guardrailPolicyEngine.validate("{\"defaultDecision\":\"allow\",\"rules\":{}}"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("rules");
-        assertThatThrownBy(() -> guardrailPolicyEngine.validate("{\"defaultDecisionDTO\":\"allow\",\"rules\":[{\"tools\":[],\"action\":\"allow\"}]}"))
+        assertThatThrownBy(() -> guardrailPolicyEngine.validate("{\"defaultDecision\":\"allow\",\"rules\":[{\"tools\":[],\"action\":\"allow\"}]}"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("tools");
-        assertThatThrownBy(() -> guardrailPolicyEngine.validate("{\"defaultDecisionDTO\":\"allow\",\"rules\":[{\"tools\":[\"read\"],\"action\":\"maybe\"}]}"))
+        assertThatThrownBy(() -> guardrailPolicyEngine.validate("{\"defaultDecision\":\"allow\",\"rules\":[{\"tools\":[\"read\"],\"action\":\"maybe\"}]}"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("action");
     }
 
@@ -137,7 +137,7 @@ class GuardrailPolicyEngineTest {
     void validatesAcceptsBuiltinWorkspaceConfig() {
         guardrailPolicyEngine.validate("""
                 {
-                  "defaultDecisionDTO": "ask",
+                  "defaultDecision": "ask",
                   "rules": [
                     {"tools": ["read", "write", "edit", "glob", "grep", "cd"], "paths": ["${cwd}/**"], "action": "allow"},
                     {"tools": ["memory_write", "memory_recall"], "action": "allow"}

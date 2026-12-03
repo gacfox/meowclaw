@@ -1,19 +1,39 @@
 package com.gacfox.meowclaw.service.guardrail;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gacfox.meowclaw.converter.GuardrailPolicyConverter;
 import com.gacfox.meowclaw.entity.Conversation;
 import com.gacfox.meowclaw.entity.GuardrailPolicy;
 import com.gacfox.meowclaw.repository.ConversationRepository;
 import com.gacfox.meowclaw.repository.GuardrailPolicyRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class GuardrailPolicyServiceTest {
+    @Test
+    void builtinConfigsAreAcceptedByPolicyEngine() {
+        GuardrailPolicyRepository policyRepository = mock(GuardrailPolicyRepository.class);
+        GuardrailPolicyEngine policyEngine = new GuardrailPolicyEngine(new ObjectMapper());
+        GuardrailPolicyService service = new GuardrailPolicyService(policyRepository,
+                mock(ConversationRepository.class), mock(GuardrailPolicyConverter.class), policyEngine);
+
+        service.seedBuiltinPolicies();
+
+        ArgumentCaptor<GuardrailPolicy> captor = ArgumentCaptor.forClass(GuardrailPolicy.class);
+        verify(policyRepository, times(3)).save(captor.capture());
+        assertThat(captor.getAllValues())
+                .extracting(GuardrailPolicy::getConfigJson)
+                .allSatisfy(config -> policyEngine.validate(config));
+    }
+
     @Test
     void nestedSubagentInheritsRootConversationPolicy() {
         GuardrailPolicyRepository policyRepository = mock(GuardrailPolicyRepository.class);

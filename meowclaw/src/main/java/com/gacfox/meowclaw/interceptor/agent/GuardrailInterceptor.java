@@ -68,7 +68,7 @@ public class GuardrailInterceptor implements ToolCallInterceptor {
             };
         }
         String denied = "Error: this tool call was denied by guardrail policy '" + policy.getName() + "'"
-                + (decision.getMatchedRuleIndex() >= 0 ? " (rule #" + (decision.getMatchedRuleIndex() + 1) + ")" : " (defaultDecisionDTO)");
+                + (decision.getMatchedRuleIndex() >= 0 ? " (rule #" + (decision.getMatchedRuleIndex() + 1) + ")" : " (defaultDecision)");
         log.info("工具调用被策略拒绝: tool={}, conversationId={}, {}", toolName, conversationId, denied);
         return denied;
     }
