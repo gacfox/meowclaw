@@ -1684,6 +1684,7 @@ export function ChatPage() {
 
       {subagentView && (
         <SubagentDrawer
+          key={subagentView.id}
           childConversationId={subagentView.id}
           description={subagentView.description}
           open={subagentView != null}

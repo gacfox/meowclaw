@@ -509,9 +509,11 @@ export function SubagentDetails({
 export const BatchBubble = memo(function BatchBubble({
   events,
   onOpenSubagent,
+  running = false,
 }: {
   events: ChatEventDTO[];
   onOpenSubagent?: (childConversationId: number, description?: string) => void;
+  running?: boolean;
 }) {
-  return <ConversationTimeline entries={events} onOpenSubagent={onOpenSubagent} />;
+  return <ConversationTimeline entries={events} onOpenSubagent={onOpenSubagent} running={running} />;
 });
