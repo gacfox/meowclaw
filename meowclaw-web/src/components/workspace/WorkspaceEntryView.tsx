@@ -15,6 +15,7 @@ interface WorkspaceEntryViewProps {
   cutPaths: Set<string>;
   touchMode: boolean;
   selectionMode: boolean;
+  dropTargetPath: string | null;
   onEntryClick: (event: React.MouseEvent, entry: FileEntry) => void;
   onToggleSelect: (entry: FileEntry) => void;
   onOpen: (entry: FileEntry) => void;
@@ -29,6 +30,7 @@ export function WorkspaceEntryView({
   cutPaths,
   touchMode,
   selectionMode,
+  dropTargetPath,
   onEntryClick,
   onToggleSelect,
   onOpen,
@@ -42,6 +44,7 @@ export function WorkspaceEntryView({
 
   const entryProps = (entry: FileEntry) => ({
     "data-workspace-entry": true,
+    "data-workspace-directory": entry.directory ? entry.path : undefined,
     tabIndex: 0,
     "aria-selected": selectedPaths.has(entry.path),
     onClick: (event: React.MouseEvent) => {
@@ -107,6 +110,7 @@ export function WorkspaceEntryView({
                 "cursor-default select-none outline-none focus-visible:bg-muted",
                 touchMode && "touch-pan-y [-webkit-touch-callout:none]",
                 selectedPaths.has(entry.path) && "bg-primary/10 hover:bg-primary/15",
+                dropTargetPath === entry.path && entry.directory && "bg-primary/15 ring-2 ring-primary/40",
                 cutPaths.has(entry.path) && "opacity-50",
               )}
             >
@@ -154,6 +158,7 @@ export function WorkspaceEntryView({
             touchMode && "touch-pan-y [-webkit-touch-callout:none]",
             large ? "min-h-32 p-4" : "min-h-24 p-2.5",
             selectedPaths.has(entry.path) && "border-primary/25 bg-primary/10 hover:bg-primary/15",
+            dropTargetPath === entry.path && entry.directory && "border-primary bg-primary/15 ring-2 ring-primary/40",
             cutPaths.has(entry.path) && "opacity-50",
           )}
         >

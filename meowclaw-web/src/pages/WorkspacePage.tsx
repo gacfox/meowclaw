@@ -100,6 +100,7 @@ import { extensionOf, fileTypeLabel, formatFileSize } from "@/lib/workspaceFiles
 import { WorkspaceConflictDialog } from "@/components/workspace/WorkspaceConflictDialog";
 import { WorkspaceTouchActionSheet } from "@/components/workspace/WorkspaceTouchActionSheet";
 import { WorkspacePreviewDialog } from "@/components/workspace/WorkspacePreviewDialog";
+import { cn } from "@/lib/utils";
 
 const VIEW_MODE_KEY = "meowclaw_workspace_view_mode";
 
@@ -116,6 +117,21 @@ function normalizeRelativePath(path: string | null): string {
 function segmentsOf(path: string): { name: string; path: string }[] {
   const segments = path.split("/").filter(Boolean);
   return segments.map((name, index) => ({ name, path: segments.slice(0, index + 1).join("/") }));
+}
+
+function isFileDrag(event: React.DragEvent): boolean {
+  return Array.from(event.dataTransfer.types).includes("Files");
+}
+
+function dropDirectory(target: EventTarget | null, currentPath: string): string {
+  const directory = target instanceof Element
+    ? target.closest("[data-workspace-directory]")?.getAttribute("data-workspace-directory")
+    : null;
+  return directory ?? currentPath;
+}
+
+function hasDraggedDirectory(dataTransfer: DataTransfer): boolean {
+  return Array.from(dataTransfer.items).some((item) => item.webkitGetAsEntry()?.isDirectory);
 }
 
 function readViewMode(): WorkspaceViewMode {
@@ -158,9 +174,11 @@ export function WorkspacePage() {
   const [viewMode, setViewModeState] = useState<WorkspaceViewMode>(readViewMode);
   const [operationPending, setOperationPending] = useState(false);
   const [contextEntry, setContextEntry] = useState<FileEntry | null>(null);
+  const [dropTargetDir, setDropTargetDir] = useState<string | null>(null);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
   const operationLockRef = useRef(false);
+  const dragDepthRef = useRef(0);
   const entriesRequestRef = useRef(0);
   const previewRequestRef = useRef(0);
   const previewAbortRef = useRef<AbortController | null>(null);
@@ -188,6 +206,8 @@ export function WorkspacePage() {
   } = useWorkspaceSelection(entries);
 
   const handleInteractionModeChange = useCallback(() => {
+    dragDepthRef.current = 0;
+    setDropTargetDir(null);
     setMobileSheetOpen(false);
     setDesktopMenuOpen(false);
     setContextEntry(null);
@@ -260,6 +280,8 @@ export function WorkspacePage() {
   const navigateTo = useCallback((path: string) => {
     const nextPath = normalizeRelativePath(path);
     entriesRequestRef.current += 1;
+    dragDepthRef.current = 0;
+    setDropTargetDir(null);
     locationRef.current = { agentId: selectedAgentId, path: nextPath };
     setMobileSheetOpen(false);
     setDesktopMenuOpen(false);
@@ -653,6 +675,47 @@ export function WorkspacePage() {
     event.target.value = "";
   };
 
+  const handleDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    if (touchMode || selectedAgentId == null) return;
+    dragDepthRef.current += 1;
+    setDropTargetDir(dropDirectory(event.target, currentPath));
+  };
+
+  const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    if (touchMode || selectedAgentId == null) {
+      event.dataTransfer.dropEffect = "none";
+      return;
+    }
+    event.dataTransfer.dropEffect = "copy";
+    setDropTargetDir(dropDirectory(event.target, currentPath));
+  };
+
+  const handleDragLeave = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!isFileDrag(event)) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setDropTargetDir(null);
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    const targetDir = dropDirectory(event.target, currentPath);
+    dragDepthRef.current = 0;
+    setDropTargetDir(null);
+    if (touchMode || selectedAgentId == null) return;
+    if (hasDraggedDirectory(event.dataTransfer)) {
+      toast.error("暂不支持拖拽文件夹，请改为选择文件");
+      return;
+    }
+    if (event.dataTransfer.files.length > 0) {
+      enqueue(event.dataTransfer.files, selectedAgentId, targetDir);
+    }
+  };
+
   const handleContextEntry = (entry: FileEntry) => {
     if (!selectedPaths.has(entry.path)) selectSingle(entry.path);
     setContextEntry(entry);
@@ -701,6 +764,7 @@ export function WorkspacePage() {
   const segments = segmentsOf(currentPath);
   const atRoot = currentPath === "";
   const noAgent = selectedAgentId == null;
+  const dropTargetName = entries.find((entry) => entry.directory && entry.path === dropTargetDir)?.name;
 
   return (
     <div className="flex h-[calc(100dvh-7.5rem)] min-h-[30rem] flex-col gap-4">
@@ -814,9 +878,16 @@ export function WorkspacePage() {
       >
         <ContextMenuTrigger asChild>
           <div
-            className="min-h-0 flex-1 overflow-auto rounded-lg border bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+            className={cn(
+              "relative min-h-0 flex-1 overflow-auto rounded-lg border bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+              dropTargetDir === currentPath && "border-primary ring-2 ring-primary/30",
+            )}
             tabIndex={0}
             onKeyDown={handleListKeyDown}
+            onDragEnter={handleDragEnter}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
             onClick={(event) => {
               if (!touchMode && !(event.target as Element).closest("[data-workspace-entry]")) clearSelection();
             }}
@@ -825,6 +896,13 @@ export function WorkspacePage() {
               if (!(event.target as Element).closest("[data-workspace-entry]")) setContextEntry(null);
             }}
           >
+            {dropTargetDir !== null && (
+              <div className="pointer-events-none absolute inset-x-0 top-2 z-20 flex justify-center">
+                <div className="rounded-full bg-primary px-3 py-1.5 text-xs text-primary-foreground shadow-lg">
+                  释放上传到{dropTargetDir === currentPath ? "当前文件夹" : `「${dropTargetName ?? dropTargetDir}」`}
+                </div>
+              </div>
+            )}
             {noAgent ? (
               <div className="flex h-full items-center justify-center text-muted-foreground">暂无智能体，请先在「智能体」中创建</div>
             ) : loading && entries.length === 0 ? (
@@ -841,6 +919,7 @@ export function WorkspacePage() {
                 cutPaths={cutPaths}
                 touchMode={touchMode}
                 selectionMode={selectionMode}
+                dropTargetPath={dropTargetDir}
                 onEntryClick={handleEntryClick}
                 onToggleSelect={(entry) => toggleSelection(entry.path)}
                 onOpen={openEntry}
