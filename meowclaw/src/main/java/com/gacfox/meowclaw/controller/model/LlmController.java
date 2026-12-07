@@ -3,8 +3,11 @@ package com.gacfox.meowclaw.controller.model;
 import com.gacfox.meowclaw.dto.common.ApiResult;
 import com.gacfox.meowclaw.dto.model.CreateLlmRequest;
 import com.gacfox.meowclaw.dto.model.LlmDTO;
+import com.gacfox.meowclaw.dto.model.LlmTestRequest;
+import com.gacfox.meowclaw.dto.model.LlmTestResultDTO;
 import com.gacfox.meowclaw.dto.model.UpdateLlmRequest;
 import com.gacfox.meowclaw.service.model.LlmService;
+import com.gacfox.meowclaw.service.model.LlmTestService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,10 +25,12 @@ import java.util.List;
 @RequestMapping("/api/llm")
 public class LlmController {
     private final LlmService llmService;
+    private final LlmTestService llmTestService;
 
     @Autowired
-    public LlmController(LlmService llmService) {
+    public LlmController(LlmService llmService, LlmTestService llmTestService) {
         this.llmService = llmService;
+        this.llmTestService = llmTestService;
     }
 
     @Operation(summary = "查询语言模型列表")
@@ -51,5 +56,11 @@ public class LlmController {
     public ApiResult<?> delete(@Parameter(description = "语言模型 ID") @PathVariable Long id) {
         llmService.delete(id);
         return ApiResult.success();
+    }
+
+    @Operation(summary = "测试语言模型连接")
+    @PostMapping("/test")
+    public ApiResult<LlmTestResultDTO> test(@RequestBody @Valid LlmTestRequest req) {
+        return ApiResult.success(llmTestService.test(req));
     }
 }

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import type { LlmDTO, RetryPolicyRequest, RetryStrategy } from "@/types";
-import { listLlms, createLlm, updateLlm, deleteLlm as apiDeleteLlm } from "@/services/llm";
+import type { LlmDTO, LlmTestResultDTO, RetryPolicyRequest, RetryStrategy } from "@/types";
+import { listLlms, createLlm, updateLlm, deleteLlm as apiDeleteLlm, testLlm } from "@/services/llm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,7 +27,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Pencil, Trash2, Copy, Eye, EyeOff, Globe, Cpu, RefreshCw } from "lucide-react";
+import { Plus, Pencil, Trash2, Copy, Eye, EyeOff, Globe, Cpu, RefreshCw, Play } from "lucide-react";
 import { toast } from "sonner";
 
 const CAPABILITY_OPTIONS = [
@@ -132,11 +132,14 @@ export function LlmConfigPage() {
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState("basic");
   const [effortToAdd, setEffortToAdd] = useState<string>("medium");
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<LlmTestResultDTO | null>(null);
 
   const openCreate = () => {
     setEditing(null);
     setActiveTab("basic");
     setForm(emptyForm);
+    setTestResult(null);
     setDialogOpen(true);
   };
 
@@ -158,6 +161,7 @@ export function LlmConfigPage() {
       fixedDelaySeconds: llm.retryPolicy.fixedDelaySeconds ?? "1",
       maxBackoffSeconds: llm.retryPolicy.maxBackoffSeconds ?? "30",
     });
+    setTestResult(null);
     setDialogOpen(true);
   };
 
@@ -181,6 +185,28 @@ export function LlmConfigPage() {
       setForm({ ...form, reasoningEffortOptions: JSON.stringify(options) });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "思考强度可选项格式错误");
+    }
+  };
+
+  const handleTest = async () => {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const result = await testLlm({
+        endpointUrl: form.endpointUrl.trim(),
+        sk: form.sk || undefined,
+        model: form.model.trim(),
+      });
+      setTestResult(result);
+    } catch (err) {
+      setTestResult({
+        success: false,
+        content: null,
+        durationMs: null,
+        errorMessage: err instanceof Error ? err.message : "请求失败",
+      });
+    } finally {
+      setTesting(false);
     }
   };
 
@@ -404,6 +430,35 @@ export function LlmConfigPage() {
                   <Label>模型</Label>
                   <Input value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="gpt-4o" />
                 </div>
+                <div className="flex flex-col gap-2">
+                  <div>
+                    <Button
+                      variant="outline"
+                      type="button"
+                      onClick={handleTest}
+                      disabled={testing || saving || !form.endpointUrl.trim() || !form.model.trim()}
+                    >
+                      {testing ? "测试中..." : "测试模型"}
+                      <Play className="ml-1 size-4" />
+                    </Button>
+                  </div>
+                  {testResult && (
+                    <div className={`text-sm ${testResult.success ? "text-primary" : "text-destructive"}`}>
+                      {testResult.success ? (
+                        <div className="flex flex-col gap-1">
+                          <span>测试成功{testResult.durationMs != null ? `，耗时 ${testResult.durationMs} ms` : ""}</span>
+                          {testResult.content && (
+                            <div className="max-h-24 overflow-y-auto whitespace-pre-wrap break-words rounded bg-muted p-2 text-xs text-muted-foreground">
+                              {testResult.content}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="break-words">测试失败: {testResult.errorMessage}</span>
+                      )}
+                    </div>
+                  )}
+                </div>
               </TabsContent>
               <TabsContent value="generation" className="flex flex-col gap-4 pt-2">
                 <div className="grid gap-4 sm:grid-cols-3">
@@ -522,7 +577,7 @@ export function LlmConfigPage() {
           </Tabs>
           <DialogFooter className="shrink-0">
             <Button variant="outline" onClick={() => setDialogOpen(false)}>取消</Button>
-            <Button onClick={handleSave} disabled={saving}>
+            <Button onClick={handleSave} disabled={saving || testing}>
               {saving ? "保存中..." : "保存"}
             </Button>
           </DialogFooter>

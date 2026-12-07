@@ -30,6 +30,13 @@ export interface LlmDTO {
   updatedAt: number;
 }
 
+export interface LlmTestResultDTO {
+  success: boolean;
+  content: string | null;
+  durationMs: number | null;
+  errorMessage: string | null;
+}
+
 export interface EmbeddingModelDTO {
   id: number;
   name: string;

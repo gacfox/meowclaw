@@ -1,4 +1,4 @@
-import type { LlmDTO, RetryPolicyRequest } from "@/types";
+import type { LlmDTO, LlmTestResultDTO, RetryPolicyRequest } from "@/types";
 import { request } from "./request";
 
 export async function listLlms(): Promise<LlmDTO[]> {
@@ -46,4 +46,16 @@ export async function updateLlm(id: number, data: {
 
 export async function deleteLlm(id: number) {
   return request(`/api/llm/${id}`, { method: "DELETE" });
+}
+
+export async function testLlm(data: {
+  endpointUrl: string;
+  sk?: string;
+  model: string;
+}): Promise<LlmTestResultDTO> {
+  const res = await request<LlmTestResultDTO>("/api/llm/test", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+  return res.data;
 }
