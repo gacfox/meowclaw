@@ -111,6 +111,7 @@ export function ChatPage() {
   const [loadingConvos, setLoadingConvos] = useState(false);
   const [loadingMoreConvos, setLoadingMoreConvos] = useState(false);
   const [selectedConvoId, setSelectedConvoId] = useState<number | null>(null);
+  const [draftProjectId, setDraftProjectId] = useState<number | null>(null);
   const [batches, setBatches] = useState<ChatEventBatchDTO[]>([]);
   const [loadingBatches, setLoadingBatches] = useState(false);
 
@@ -200,7 +201,7 @@ export function ChatPage() {
   const currentConvo = conversations.find((c) => c.id === selectedConvoId)
     ?? pinnedConvs.find((c) => c.id === selectedConvoId)
     ?? projects.flatMap((p) => p.conversations ?? []).find((c) => c.id === selectedConvoId);
-  const currentAgent = currentConvo ? agents.find((a) => a.id === currentConvo.agentId) : null;
+  const currentAgent = agents.find((a) => a.id === (currentConvo?.agentId ?? selectedAgentId)) ?? null;
   const currentLlm = currentAgent ? llms.find((l) => l.id === currentAgent.llmId) : undefined;
   const canVision = (currentLlm?.capabilities ?? "").split(",").map((s) => s.trim()).includes("vision");
   const effortOptions = parseReasoningEffortOptions(currentLlm?.reasoningEffortOptions);
@@ -480,6 +481,7 @@ export function ChatPage() {
     setConvoPage(1);
     setHasMoreConvos(true);
     setSelectedConvoId(null);
+    setDraftProjectId(null);
     setBatches([]);
     loadGroups(selectedAgentId);
 
@@ -513,6 +515,7 @@ export function ChatPage() {
   }, [selectedAgentId]);
 
   useEffect(() => {
+    if (selectedConvoId != null && streamConvoIdRef.current === selectedConvoId) return;
     abortRef.current?.abort();
     clearPendingStreamDeltas();
     followOutputRef.current = true;
@@ -675,6 +678,7 @@ export function ChatPage() {
       await deleteProject(target.id);
       if (selectedConvoId != null && (target.conversations ?? []).some((c) => c.id === selectedConvoId)) {
         setSelectedConvoId(null);
+        setDraftProjectId(null);
         setBatches([]);
       }
       await reloadSidebar();
@@ -683,34 +687,15 @@ export function ChatPage() {
     }
   }
 
-  async function createNewConversation(projectId?: number) {
-    if (!selectedAgentId || creatingConvoRef.current) return;
-    const isIdleBlank = selectedConvoId != null && !loadingBatches && batches.length === 0
-      && !isCurrentConvoRunning && optimisticContent === null && optimisticImages.length === 0
-      && !input.trim() && pendingImages.length === 0;
-    if (isIdleBlank && (projectId == null || currentConvo?.projectId === projectId)) {
-      return;
-    }
-    creatingConvoRef.current = true;
-    try {
-      let convo = await createConversation(selectedAgentId, projectId);
-      const policyId = currentPreferences.guardrailPolicyId;
-      if (policyId != null && policies.some((p) => p.id === policyId) && convo.guardrailPolicyId !== policyId) {
-        convo = await setConversationGuardrailPolicy(convo.id, policyId);
-      }
-      if (projectId == null) {
-        setConversations((prev) => [convo, ...prev]);
-        convoListRef.current?.scrollTo({ top: 0 });
-      } else {
-        loadGroups(selectedAgentId);
-      }
-      setSelectedConvoId(convo.id);
-      setMobileConvoOpen(false);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "新建会话失败");
-    } finally {
-      creatingConvoRef.current = false;
-    }
+  function startNewConversation(projectId?: number) {
+    if (!selectedAgentId) return;
+    setDraftProjectId(projectId ?? null);
+    selectedConvoIdRef.current = null;
+    setSelectedConvoId(null);
+    setBatches([]);
+    setInput("");
+    setPendingImages([]);
+    setMobileConvoOpen(false);
   }
 
   async function handleSearchConversationSelect(conversationId: number) {
@@ -723,6 +708,7 @@ export function ChatPage() {
       if (!alreadyLoaded) {
         setConversations((prev) => [convo, ...prev.filter((item) => item.id !== conversationId)]);
       }
+      setDraftProjectId(null);
       setSelectedConvoId(conversationId);
       setMobileConvoOpen(false);
     } catch (e) {
@@ -730,8 +716,8 @@ export function ChatPage() {
     }
   }
 
-  async function handleNewConvoInProject(projectId: number) {
-    await createNewConversation(projectId);
+  function handleNewConvoInProject(projectId: number) {
+    startNewConversation(projectId);
   }
 
   function viewProjectFiles(project: ProjectDTO) {
@@ -767,8 +753,8 @@ export function ChatPage() {
     return () => observer.disconnect();
   }, [conversations, collapsedGroups.other, hasMoreConvos, loadingConvos, loadingMoreConvos, selectedAgentId, convoPage, loadConversations]);
 
-  const handleNewConvo = async () => {
-    await createNewConversation();
+  const handleNewConvo = () => {
+    startNewConversation();
   };
 
   const confirmDelete = async () => {
@@ -779,6 +765,7 @@ export function ChatPage() {
     removeConversationEverywhere(id);
     if (selectedConvoId === id) {
       setSelectedConvoId(null);
+      setDraftProjectId(null);
       setBatches([]);
     }
   };
@@ -827,7 +814,7 @@ export function ChatPage() {
     abortRef.current?.abort();
     await truncateAfterBatch(selectedConvoId, batchId, true);
     setBatches(await listBatches(selectedConvoId));
-    triggerChat(content);
+    void triggerChat(selectedConvoId, content);
   };
 
   const cancelEdit = () => {
@@ -841,15 +828,16 @@ export function ChatPage() {
     abortRef.current?.abort();
     await truncateAfterBatch(selectedConvoId, batch.id, true);
     setBatches(await listBatches(selectedConvoId));
-    triggerChat(content);
+    void triggerChat(selectedConvoId, content);
   };
 
-  const triggerChat = async (content: string, images: string[] = []) => {
-    if (!selectedConvoId || streamConvoId === selectedConvoId || runningConvoIds.has(selectedConvoId)) return;
-    const chatConvoId = selectedConvoId;
+  const triggerChat = async (conversationId: number, content: string, images: string[] = []) => {
+    if (streamConvoId === conversationId || runningConvoIds.has(conversationId)) return;
+    const chatConvoId = conversationId;
     clearPendingStreamDeltas();
     followOutputRef.current = true;
     setShowJumpToLatest(false);
+    streamConvoIdRef.current = chatConvoId;
     setStreamConvoId(chatConvoId);
     setPendingInterjections((previous) => ({ ...previous, [chatConvoId]: [] }));
     setOptimisticContent(content);
@@ -906,11 +894,12 @@ export function ChatPage() {
   };
 
   const handleSend = async () => {
-    if ((!input.trim() && pendingImages.length === 0) || !selectedConvoId) return;
+    if ((!input.trim() && pendingImages.length === 0) || !selectedAgentId
+      || (selectedConvoId == null && creatingConvoRef.current)) return;
     const content = input.trim();
     const convoId = selectedConvoId;
     if (isCurrentConvoRunning) {
-      if (!content) return;
+      if (!content || convoId == null) return;
       if (pendingImages.length > 0) {
         toast.error("执行中仅支持文本插嘴，请先移除图片");
         return;
@@ -926,10 +915,44 @@ export function ChatPage() {
       }
       return;
     }
-    const images = pendingImages.map((p) => p.dataUrl);
+
+    const imagesToSend = pendingImages;
+    const images = imagesToSend.map((p) => p.dataUrl);
     setInput("");
     setPendingImages([]);
-    triggerChat(content, images);
+    if (convoId != null) {
+      void triggerChat(convoId, content, images);
+      return;
+    }
+
+    const agentId = selectedAgentId;
+    const projectId = draftProjectId;
+    creatingConvoRef.current = true;
+    try {
+      let convo = await createConversation(agentId, projectId ?? undefined);
+      const policyId = currentPreferences.guardrailPolicyId;
+      if (policyId != null && policies.some((p) => p.id === policyId) && convo.guardrailPolicyId !== policyId) {
+        convo = await setConversationGuardrailPolicy(convo.id, policyId);
+      }
+      if (projectId == null) {
+        setConversations((prev) => [convo, ...prev]);
+        convoListRef.current?.scrollTo({ top: 0 });
+      } else {
+        loadGroups(agentId);
+      }
+      selectedConvoIdRef.current = convo.id;
+      setSelectedConvoId(convo.id);
+      setDraftProjectId(null);
+      void triggerChat(convo.id, content, images);
+    } catch (e) {
+      if (selectedConvoIdRef.current == null) {
+        setInput((current) => current ? `${content}\n${current}` : content);
+        setPendingImages((current) => [...imagesToSend, ...current]);
+      }
+      toast.error(e instanceof Error ? e.message : "新建会话失败");
+    } finally {
+      creatingConvoRef.current = false;
+    }
   };
 
   const handleCancelInterjection = async (interjectionId: string) => {
@@ -968,8 +991,11 @@ export function ChatPage() {
   };
 
   const handlePolicyChange = async (value: string) => {
-    if (selectedConvoId == null) return;
     const policyId = Number(value);
+    if (selectedConvoId == null) {
+      updateAgentPreference({ guardrailPolicyId: policyId });
+      return;
+    }
     try {
       const updated = await setConversationGuardrailPolicy(selectedConvoId, policyId);
       patchConversation(updated.id, updated);
@@ -1197,6 +1223,7 @@ export function ChatPage() {
         renameDraft={renameDraft}
         projects={projects}
         onSelect={() => {
+          setDraftProjectId(null);
           setSelectedConvoId(convo.id);
           setMobileConvoOpen(false);
         }}
@@ -1365,12 +1392,12 @@ export function ChatPage() {
           <Button variant="ghost" size="icon" onClick={() => setMobileConvoOpen(true)} title="会话列表">
             <MessagesSquare className="size-4" />
           </Button>
-          <span className="min-w-0 flex-1 truncate text-sm">{currentConvo?.title ?? (selectedConvoId ? "新对话" : "选择会话")}</span>
+          <span className="min-w-0 flex-1 truncate text-sm">{currentConvo?.title ?? (selectedAgentId ? "新对话" : "选择智能体")}</span>
           <Button variant="ghost" size="icon" onClick={handleNewConvo} disabled={!selectedAgentId} title="新对话">
             <SquarePen className="size-4" />
           </Button>
         </div>
-        {selectedConvoId ? (
+        {selectedAgentId ? (
           showHero ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-10 p-4">
               <div className="flex items-center gap-3">
@@ -1703,7 +1730,7 @@ export function ChatPage() {
           )
         ) : (
           <div className="flex flex-1 items-center justify-center text-muted-foreground">
-            {selectedAgentId ? "点击「新对话」开始聊天" : "请先选择一个智能体"}
+            请先选择一个智能体
           </div>
         )}
       </div>
