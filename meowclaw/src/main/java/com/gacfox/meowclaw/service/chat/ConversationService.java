@@ -111,7 +111,10 @@ public class ConversationService {
     @Transactional(readOnly = true)
     public Pagination<ConversationDTO> listByAgent(Long agentId, String type, boolean ungrouped, int page, int size) {
         Page<Conversation> pageResult;
-        if (ungrouped) {
+        if (ungrouped && type != null && !type.isBlank()) {
+            pageResult = conversationRepository.findByAgentIdAndPinnedFalseAndProjectIdIsNullAndTypeOrderByUpdatedAtDesc(
+                    agentId, type, PageRequest.of(page - 1, size));
+        } else if (ungrouped) {
             pageResult = conversationRepository.findByAgentIdAndPinnedFalseAndProjectIdIsNullAndTypeNotOrderByUpdatedAtDesc(
                     agentId, "SUBAGENT", PageRequest.of(page - 1, size));
         } else if (type == null || type.isBlank()) {
@@ -230,13 +233,13 @@ public class ConversationService {
     @Transactional(readOnly = true)
     public SidebarGroupsDTO sidebarGroups(Long agentId) {
         List<ConversationDTO> pinned = conversationRepository
-                .findByAgentIdAndPinnedTrueAndTypeNotOrderByUpdatedAtDesc(agentId, "SUBAGENT")
+                .findByAgentIdAndPinnedTrueAndTypeOrderByUpdatedAtDesc(agentId, "CHAT")
                 .stream().map(this::toDTO).toList();
         List<ProjectDTO> projects = projectRepository.findByAgentIdOrderByCreatedAtAsc(agentId).stream()
                 .map(p -> {
                     ProjectDTO dto = projectConverter.toDTO(p);
                     dto.setConversations(conversationRepository
-                            .findByProjectIdAndTypeNotOrderByUpdatedAtDesc(p.getId(), "SUBAGENT")
+                            .findByProjectIdAndTypeOrderByUpdatedAtDesc(p.getId(), "CHAT")
                             .stream().map(this::toDTO).toList());
                     return dto;
                 }).toList();

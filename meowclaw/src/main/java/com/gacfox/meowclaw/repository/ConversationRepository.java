@@ -17,14 +17,17 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
 
     Page<Conversation> findByAgentIdAndTypeOrderByUpdatedAtDesc(Long agentId, String type, Pageable pageable);
 
-    List<Conversation> findByAgentIdAndPinnedTrueAndTypeNotOrderByUpdatedAtDesc(Long agentId, String excludedType);
+    List<Conversation> findByAgentIdAndPinnedTrueAndTypeOrderByUpdatedAtDesc(Long agentId, String type);
 
-    List<Conversation> findByProjectIdAndTypeNotOrderByUpdatedAtDesc(Long projectId, String excludedType);
+    List<Conversation> findByProjectIdAndTypeOrderByUpdatedAtDesc(Long projectId, String type);
 
     List<Conversation> findByProjectId(Long projectId);
 
     Page<Conversation> findByAgentIdAndPinnedFalseAndProjectIdIsNullAndTypeNotOrderByUpdatedAtDesc(
             Long agentId, String excludedType, Pageable pageable);
+
+    Page<Conversation> findByAgentIdAndPinnedFalseAndProjectIdIsNullAndTypeOrderByUpdatedAtDesc(
+            Long agentId, String type, Pageable pageable);
 
     @Modifying
     @Query("UPDATE Conversation c SET c.guardrailPolicyId = null WHERE c.guardrailPolicyId = :policyId")

@@ -3,6 +3,7 @@ package com.gacfox.meowclaw.service.chat;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gacfox.meowclaw.converter.*;
 import com.gacfox.meowclaw.dto.chat.ConversationDTO;
+import com.gacfox.meowclaw.dto.project.ProjectDTO;
 import com.gacfox.meowclaw.entity.Agent;
 import com.gacfox.meowclaw.entity.Conversation;
 import com.gacfox.meowclaw.entity.Project;
@@ -11,14 +12,18 @@ import com.gacfox.meowclaw.service.guardrail.GuardrailPolicyService;
 import com.gacfox.meowclaw.util.JsonUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ConversationServiceTest {
@@ -26,6 +31,7 @@ class ConversationServiceTest {
     private ChatEventBatchRepository batchRepository;
     private AgentRepository agentRepository;
     private ProjectRepository projectRepository;
+    private ProjectConverter projectConverter;
     private ConversationService service;
     private Map<Long, Conversation> conversations;
 
@@ -35,6 +41,7 @@ class ConversationServiceTest {
         batchRepository = mock(ChatEventBatchRepository.class);
         agentRepository = mock(AgentRepository.class);
         projectRepository = mock(ProjectRepository.class);
+        projectConverter = mock(ProjectConverter.class);
         conversations = new HashMap<>();
         ObjectMapper objectMapper = new ObjectMapper();
         ConversationConverter conversationConverter = mock(ConversationConverter.class);
@@ -44,7 +51,7 @@ class ConversationServiceTest {
                 mock(ChatEventRepository.class), mock(ContextRecapRepository.class), agentRepository,
                 conversationConverter, mock(ConversationHistoryConverter.class),
                 mock(ChatEventBatchConverter.class), mock(ChatEventConverter.class),
-                mock(GuardrailPolicyService.class), projectRepository, mock(ProjectConverter.class),
+                mock(GuardrailPolicyService.class), projectRepository, projectConverter,
                 objectMapper, new JsonUtil(objectMapper));
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(invocation -> {
             Conversation conversation = invocation.getArgument(0);
@@ -54,6 +61,30 @@ class ConversationServiceTest {
         });
         when(conversationRepository.findById(any())).thenAnswer(invocation ->
                 Optional.ofNullable(conversations.get(invocation.getArgument(0))));
+    }
+
+    @Test
+    void ungroupedListHonorsRequestedConversationType() {
+        PageRequest pageRequest = PageRequest.of(0, 20);
+        when(conversationRepository.findByAgentIdAndPinnedFalseAndProjectIdIsNullAndTypeOrderByUpdatedAtDesc(
+                1L, "CHAT", pageRequest)).thenReturn(new PageImpl<>(List.of()));
+
+        service.listByAgent(1L, "CHAT", true, 1, 20);
+
+        verify(conversationRepository).findByAgentIdAndPinnedFalseAndProjectIdIsNullAndTypeOrderByUpdatedAtDesc(
+                1L, "CHAT", pageRequest);
+    }
+
+    @Test
+    void sidebarGroupsQueryOnlyChatConversations() {
+        Project project = project(3L, "/workspace/agent/projects/3");
+        when(projectRepository.findByAgentIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(project));
+        when(projectConverter.toDTO(project)).thenReturn(new ProjectDTO());
+
+        service.sidebarGroups(1L);
+
+        verify(conversationRepository).findByAgentIdAndPinnedTrueAndTypeOrderByUpdatedAtDesc(1L, "CHAT");
+        verify(conversationRepository).findByProjectIdAndTypeOrderByUpdatedAtDesc(3L, "CHAT");
     }
 
     @Test
