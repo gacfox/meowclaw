@@ -27,8 +27,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class ContextCompressionServiceTest {
-    @Test
-    void buildMessagesReplaysTheExactPromptContextDTOSnapshot() {
+    @ParameterizedTest
+    @ValueSource(strings = {"USER", "SUBAGENT_RESULT"})
+    void buildMessagesReplaysTheExactPromptContextDTOSnapshot(String batchType) {
         ChatEventBatchRepository batchRepository = mock(ChatEventBatchRepository.class);
         ContextRecapRepository recapRepository = mock(ContextRecapRepository.class);
         MessageRepository messageRepository = mock(MessageRepository.class);
@@ -41,7 +42,7 @@ class ContextCompressionServiceTest {
         PromptContextDTO promptContext = new PromptContextDTO("<runtime_context>fixed</runtime_context>", List.of(3L));
         ChatEventBatch batch = new ChatEventBatch();
         batch.setId(1L);
-        batch.setType("USER");
+        batch.setType(batchType);
         batch.setStatus("COMPLETED");
         batch.setCreatedAt(1L);
         batch.setUserContent("原始输入");

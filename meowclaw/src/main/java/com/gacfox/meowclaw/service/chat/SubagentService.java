@@ -6,6 +6,7 @@ import com.gacfox.meowclaw.repository.AgentRepository;
 import com.gacfox.meowclaw.repository.AgentSubagentRelationRepository;
 import com.gacfox.meowclaw.repository.ConversationRepository;
 import com.gacfox.meowclaw.util.JsonUtil;
+import com.gacfox.proarc.agentic.agent.AgentContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,7 @@ public class SubagentService {
     private final AgentRepository agentRepository;
     private final AgentSubagentRelationRepository subagentRelationRepository;
     private final SubagentRegistry subagentRegistry;
+    private final SubagentResultFormatter resultFormatter;
     private final ObjectProvider<ChatService> chatServiceProvider;
     private final JsonUtil jsonUtil;
 
@@ -36,12 +38,14 @@ public class SubagentService {
                            AgentRepository agentRepository,
                            AgentSubagentRelationRepository subagentRelationRepository,
                            SubagentRegistry subagentRegistry,
+                           SubagentResultFormatter resultFormatter,
                            ObjectProvider<ChatService> chatServiceProvider,
                            JsonUtil jsonUtil) {
         this.conversationRepository = conversationRepository;
         this.agentRepository = agentRepository;
         this.subagentRelationRepository = subagentRelationRepository;
         this.subagentRegistry = subagentRegistry;
+        this.resultFormatter = resultFormatter;
         this.chatServiceProvider = chatServiceProvider;
         this.jsonUtil = jsonUtil;
     }
@@ -112,6 +116,8 @@ public class SubagentService {
         AtomicReference<String> completedContent = new AtomicReference<>();
         AtomicBoolean stopped = new AtomicBoolean();
         Long finalEventId = eventId;
+        subagentRegistry.register(parentConversationId,
+                new ChildHandle(childConversationId, eventId, description, future));
         chatService.chat(childConversationId, prompt, List.of())
                 .subscribe(
                         event -> {
@@ -145,13 +151,12 @@ public class SubagentService {
                             completeChild(chatService, parentConversationId, toolCallId, finalEventId,
                                     childConversationId, description, professionalAgent, future, text, status);
                         });
-        subagentRegistry.register(parentConversationId,
-                new ChildHandle(childConversationId, eventId, description, future));
         log.info("子智能体已启动: parent={}, child={}, agentId={}, description={}",
                 parentConversationId, childConversationId, childAgentId, description);
         String type = professionalAgent == null ? "子智能体" : "专业子智能体「" + professionalAgent.getName() + "」";
-        return type + "已启动（子会话ID: " + childConversationId + "）。子任务并发执行中，"
-                + "所有子任务完成后其结果会自动汇总提供，无需轮询或重复调用本工具。";
+        return type + "已异步启动（子会话ID: " + childConversationId + "）。多个子任务会并发执行，"
+                + "每个任务完成后系统都会自动通知你。现在可以继续处理其他工作或结束本轮；"
+                + "只有后续工作必须等待全部直接子任务结果时，才调用wait_for_subagent。无需轮询或重复调用本工具。";
     }
 
     private void completeChild(ChatService chatService, Long parentConversationId, String toolCallId, Long eventId,
@@ -159,6 +164,34 @@ public class SubagentService {
                                CompletableFuture<String> future, String text, String status) {
         chatService.settleSubagentEvent(parentConversationId, eventId, toolCallId, childConversationId,
                 description, status, professionalAgent);
-        future.complete(text);
+        if (future.complete(text)) {
+            chatService.onSubagentCompleted(parentConversationId);
+        }
+    }
+
+    /**
+     * 等待调用时存在的全部直接子任务结束，并消费其结果
+     */
+    public String awaitChildren(Long parentConversationId, AgentContext context) {
+        List<ChildHandle> children = subagentRegistry.childrenOf(parentConversationId);
+        if (children.isEmpty()) {
+            return "当前没有需要等待的子智能体。";
+        }
+        while (children.stream().anyMatch(child -> !child.getFuture().isDone())) {
+            if (context.isStopRequested()) {
+                return "等待子智能体的过程已被停止。";
+            }
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return "等待子智能体的过程已被中断。";
+            }
+        }
+        List<ChildHandle> completed = subagentRegistry.consume(parentConversationId, children);
+        if (completed.isEmpty()) {
+            return "子智能体结果已通过其他通知交付，无需重复处理。";
+        }
+        return resultFormatter.format(completed);
     }
 }

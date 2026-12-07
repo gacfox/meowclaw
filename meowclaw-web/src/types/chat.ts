@@ -54,7 +54,7 @@ export interface ChatEventBatchDTO {
   conversationId: number;
   userContent: string;
   attachments: ChatAttachmentDTO[] | null;
-  type: "USER" | "CONTEXT_COMPACTION";
+  type: "USER" | "CONTEXT_COMPACTION" | "SUBAGENT_RESULT";
   status: string;
   errorMessage: string | null;
   inputTokens: number | null;

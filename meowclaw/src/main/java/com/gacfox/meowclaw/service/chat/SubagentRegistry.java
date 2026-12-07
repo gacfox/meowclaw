@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 子智能体运行注册表：父会话ID到其子任务句柄列表的映射，与父运行同生命周期
+ * 子智能体运行注册表：维护父会话的直接子任务及其结果交付状态
  */
 @Component
 public class SubagentRegistry {
@@ -19,10 +19,35 @@ public class SubagentRegistry {
     }
 
     public List<ChildHandle> childrenOf(Long parentConversationId) {
-        return childrenByParent.getOrDefault(parentConversationId, List.of());
+        return List.copyOf(childrenByParent.getOrDefault(parentConversationId, List.of()));
     }
 
-    public void clear(Long parentConversationId) {
-        childrenByParent.remove(parentConversationId);
+    public List<ChildHandle> drainCompleted(Long parentConversationId) {
+        List<ChildHandle> completed = childrenOf(parentConversationId).stream()
+                .filter(ChildHandle::tryConsume)
+                .toList();
+        pruneConsumed(parentConversationId);
+        return completed;
+    }
+
+    public List<ChildHandle> consume(Long parentConversationId, List<ChildHandle> children) {
+        List<ChildHandle> consumed = children.stream().filter(ChildHandle::tryConsume).toList();
+        pruneConsumed(parentConversationId);
+        return consumed;
+    }
+
+    public boolean hasPendingAutomaticNotification(Long parentConversationId) {
+        return childrenOf(parentConversationId).stream().anyMatch(ChildHandle::needsAutomaticNotification);
+    }
+
+    public void suppressNotifications(Long parentConversationId) {
+        childrenOf(parentConversationId).forEach(ChildHandle::suppressNotification);
+    }
+
+    private void pruneConsumed(Long parentConversationId) {
+        childrenByParent.computeIfPresent(parentConversationId, (id, children) -> {
+            children.removeIf(child -> child.getResultConsumed().get());
+            return children.isEmpty() ? null : children;
+        });
     }
 }

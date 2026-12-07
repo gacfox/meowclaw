@@ -34,7 +34,7 @@ public interface ChatEventBatchRepository extends JpaRepository<ChatEventBatch, 
     @Query("""
             select b
             from ChatEventBatch b
-            where b.type = 'USER'
+            where b.type in ('USER', 'SUBAGENT_RESULT')
               and exists (
                   select l.id
                   from LlmCallLog l
@@ -62,7 +62,7 @@ public interface ChatEventBatchRepository extends JpaRepository<ChatEventBatch, 
             select b.id
             from ChatEventBatch b
             where b.id in :ids
-              and b.type = 'USER'
+              and b.type in ('USER', 'SUBAGENT_RESULT')
               and b.status <> 'RUNNING'
               and exists (
                   select l.id

@@ -56,6 +56,10 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class ChatService {
+    private static final String TYPE_USER = "USER";
+    private static final String TYPE_SUBAGENT_RESULT = "SUBAGENT_RESULT";
+    private static final String SUBAGENT_RESULT_CONTENT = "子智能体任务已完成，结果已由系统自动发送给主智能体。";
+
     private final ObjectMapper objectMapper;
     private final JsonUtil jsonUtil;
     private final GuardrailPolicyEngine guardrailPolicyEngine;
@@ -78,6 +82,7 @@ public class ChatService {
     private final MemoryService memoryService;
     private final GuardrailPolicyService guardrailPolicyService;
     private final SubagentRegistry subagentRegistry;
+    private final SubagentResultFormatter subagentResultFormatter;
 
     @Autowired
     public ChatService(ConversationService conversationService,
@@ -97,6 +102,7 @@ public class ChatService {
                        MemoryService memoryService,
                        GuardrailPolicyService guardrailPolicyService,
                        SubagentRegistry subagentRegistry,
+                       SubagentResultFormatter subagentResultFormatter,
                        ObjectMapper objectMapper,
                        JsonUtil jsonUtil,
                        GuardrailPolicyEngine guardrailPolicyEngine,
@@ -124,6 +130,7 @@ public class ChatService {
         this.memoryService = memoryService;
         this.guardrailPolicyService = guardrailPolicyService;
         this.subagentRegistry = subagentRegistry;
+        this.subagentResultFormatter = subagentResultFormatter;
     }
 
     private final Map<Long, ActiveRun> activeRuns = new ConcurrentHashMap<>();
@@ -173,13 +180,35 @@ public class ChatService {
     }
 
     public Flux<ChatEventDTO> chat(Long conversationId, String userContent, List<String> images, String reasoningEffort) {
+        return chat(conversationId, userContent, images, reasoningEffort, TYPE_USER);
+    }
+
+    Flux<ChatEventDTO> chat(Long conversationId, String userContent, List<String> images,
+                            String reasoningEffort, String batchType) {
         ActiveRun run = new ActiveRun();
         if (activeRuns.putIfAbsent(conversationId, run) != null) {
             return Flux.just(ChatEventDTO.builder()
                     .type("error").content("当前会话正在执行中，请稍后再试").build());
         }
-        Schedulers.boundedElastic().schedule(() -> startChat(conversationId, userContent, images, run, reasoningEffort));
+        Schedulers.boundedElastic().schedule(() ->
+                startChat(conversationId, userContent, images, batchType, run, reasoningEffort));
         return run.sink.asFlux();
+    }
+
+    /**
+     * 子任务完成后主动通知父会话；父会话空闲时立即启动系统续跑批次
+     */
+    public void onSubagentCompleted(Long parentConversationId) {
+        startPendingSubagentNotification(parentConversationId);
+    }
+
+    private void startPendingSubagentNotification(Long conversationId) {
+        if (activeRuns.containsKey(conversationId)
+                || !subagentRegistry.hasPendingAutomaticNotification(conversationId)) {
+            return;
+        }
+        chat(conversationId, SUBAGENT_RESULT_CONTENT, List.of(), null, TYPE_SUBAGENT_RESULT)
+                .subscribe(null, e -> log.warn("子任务结果自动续跑失败: conversationId={}", conversationId, e));
     }
 
     /**
@@ -279,6 +308,7 @@ public class ChatService {
         if (pending != null && pending.future.complete(GuardrailInterceptor.ApprovalOutcome.INTERRUPTED)) {
             settleApprovalEvent(run, pending, "interrupted");
         }
+        subagentRegistry.suppressNotifications(conversationId);
         for (ChildHandle child : subagentRegistry.childrenOf(conversationId)) {
             if (!child.getFuture().isDone()) {
                 stop(child.getChildConversationId());
@@ -411,15 +441,17 @@ public class ChatService {
      */
     public void settleSubagentEvent(Long parentConversationId, Long eventId, String toolCallId, Long childConversationId,
                                     String description, String status, Agent professionalAgent) {
+        String content = subagentContent(childConversationId, description, status, professionalAgent);
+        if (eventId != null) {
+            try {
+                chatPersistenceService.updateChatEventContent(eventId, content);
+            } catch (Exception e) {
+                log.warn("子任务事件更新失败: eventId={}", eventId, e);
+            }
+        }
         ActiveRun run = activeRuns.get(parentConversationId);
         if (run == null || eventId == null) {
             return;
-        }
-        String content = subagentContent(childConversationId, description, status, professionalAgent);
-        try {
-            chatPersistenceService.updateChatEventContent(eventId, content);
-        } catch (Exception e) {
-            log.warn("子任务事件更新失败: eventId={}", eventId, e);
         }
         emitRunEvent(run, ChatEventDTO.builder()
                 .id(eventId).type("subagent").toolCallId(toolCallId).content(content).build());
@@ -454,7 +486,7 @@ public class ChatService {
         }
     }
 
-    private void startChat(Long conversationId, String userContent, List<String> images,
+    private void startChat(Long conversationId, String userContent, List<String> images, String batchType,
                            ActiveRun run, String reasoningEffort) {
         Sinks.Many<ChatEventDTO> runSink = run.sink;
         Long batchId = null;
@@ -480,7 +512,7 @@ public class ChatService {
             String attachmentsJson = attachments.isEmpty() ? null
                     : jsonUtil.dump(attachments);
             ChatEventBatch batch = chatPersistenceService.createBatch(
-                    conversationId, userContent == null ? "" : userContent, attachmentsJson);
+                    conversationId, userContent == null ? "" : userContent, attachmentsJson, batchType);
             batchId = batch.getId();
             run.batchId = batchId;
 
@@ -517,7 +549,8 @@ public class ChatService {
             if (run.stopRequested.get()) {
                 context.requestStop();
             }
-            boolean isFirstBatch = conv.getTitle() == null || conv.getTitle().isBlank();
+            boolean isFirstBatch = TYPE_USER.equals(batchType)
+                    && (conv.getTitle() == null || conv.getTitle().isBlank());
 
             executeAgent(context, executor, batchId, conversationId,
                     userContent == null ? "" : userContent, llm, secondaryLlm, secondaryLlmClient, tokenAccum, isFirstBatch, run);
@@ -529,7 +562,6 @@ public class ChatService {
             closeInterjections(run);
             runSink.tryEmitError(e);
             activeRuns.remove(conversationId);
-            subagentRegistry.clear(conversationId);
         }
     }
 
@@ -587,7 +619,7 @@ public class ChatService {
                 .defaultLlmClient(llmClient)
                 .toolRegistry(toolRegistry)
                 .defaultToolNames(toolNames)
-                .interceptors(List.of(new SubagentJoinInterceptor(subagentRegistry), interjectionInterceptor,
+                .interceptors(List.of(new SubagentResultInterceptor(subagentRegistry, subagentResultFormatter), interjectionInterceptor,
                         new LoopIterationReminderInterceptor(), agentLoggingInterceptor))
                 .toolCallInterceptors(List.of(new ToolCallIdStashInterceptor(), guardrailInterceptor))
                 .maxIterations(Integer.MAX_VALUE)
@@ -826,13 +858,14 @@ public class ChatService {
                         e -> {
                             sink.tryEmitError(e);
                             activeRuns.remove(conversationId);
-                            subagentRegistry.clear(conversationId);
                         },
                         () -> {
                             closeInterjections(run);
                             sink.tryEmitComplete();
                             activeRuns.remove(conversationId);
-                            subagentRegistry.clear(conversationId);
+                            if (!run.stopRequested.get()) {
+                                startPendingSubagentNotification(conversationId);
+                            }
                         });
     }
 

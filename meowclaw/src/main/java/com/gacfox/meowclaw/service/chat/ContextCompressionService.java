@@ -350,7 +350,8 @@ public class ContextCompressionService {
 
     private List<ChatEventBatch> userBatches(Long conversationId) {
         return batchRepository.findByConversationIdOrderByCreatedAtAsc(conversationId).stream()
-                .filter(b -> (b.getType() == null || "USER".equals(b.getType())) && "COMPLETED".equals(b.getStatus()))
+                .filter(b -> (b.getType() == null || "USER".equals(b.getType()) || "SUBAGENT_RESULT".equals(b.getType()))
+                        && "COMPLETED".equals(b.getStatus()))
                 .sorted(Comparator.comparing(ChatEventBatch::getCreatedAt)).toList();
     }
 

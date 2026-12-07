@@ -41,11 +41,16 @@ public class ChatPersistenceService {
 
     @Transactional
     public ChatEventBatch createBatch(Long conversationId, String userContent, String attachmentsJson) {
+        return createBatch(conversationId, userContent, attachmentsJson, "USER");
+    }
+
+    @Transactional
+    public ChatEventBatch createBatch(Long conversationId, String userContent, String attachmentsJson, String type) {
         ChatEventBatch batch = new ChatEventBatch();
         batch.setConversationId(conversationId);
         batch.setUserContent(userContent);
         batch.setAttachments(attachmentsJson);
-        batch.setType("USER");
+        batch.setType(type);
         batch.setStatus("RUNNING");
         batch.setCreatedAt(System.currentTimeMillis());
         return chatEventBatchRepository.save(batch);

@@ -288,6 +288,17 @@ export function ChatPage() {
           }
         });
       }
+      const selectedId = selectedConvoIdRef.current;
+      if (selectedId != null) {
+        const currentBatches = await listBatches(selectedId);
+        if (selectedConvoIdRef.current !== selectedId) return;
+        const runningBatch = currentBatches.find((batch) => batch.status === "RUNNING");
+        if (runningBatch && streamConvoIdRef.current !== selectedId) {
+          void attachWatch(selectedId, runningBatch);
+        } else {
+          setBatches(currentBatches);
+        }
+      }
     } catch { /* 忽略轮询失败 */ }
   }, []);
 
@@ -295,7 +306,10 @@ export function ChatPage() {
     refreshRunningConversations();
   }, [refreshRunningConversations]);
 
-  const hasRunningConvos = runningConvoIds.size > 0;
+  const hasRunningSubagent = batches.some((batch) => batch.events.some((event) => (
+    event.type === "subagent" && parseSubagentContent(event.content)?.status === "running"
+  )));
+  const hasRunningConvos = runningConvoIds.size > 0 || hasRunningSubagent;
   useEffect(() => {
     if (!hasRunningConvos) return;
     const timer = setInterval(refreshRunningConversations, 3000);
@@ -401,6 +415,7 @@ export function ChatPage() {
     clearPendingStreamDeltas();
     setPendingInterjections((previous) => ({ ...previous, [convoId]: [] }));
     if (streamConvoIdRef.current === convoId) {
+      streamConvoIdRef.current = null;
       setStreamConvoId(null);
       setOptimisticContent(null);
       setOptimisticImages([]);
@@ -431,14 +446,16 @@ export function ChatPage() {
     setShowJumpToLatest(false);
     const controller = new AbortController();
     abortRef.current = controller;
+    streamConvoIdRef.current = convoId;
     setStreamConvoId(convoId);
     setStreamContent("");
     setStreamSteps([]);
     setStreamError(null);
     setPendingApprovals([]);
     if (runningBatch) {
-      setOptimisticContent(runningBatch.userContent);
-      setOptimisticImages((runningBatch.attachments ?? []).map((a) => a.url));
+      const isSubagentResult = runningBatch.type === "SUBAGENT_RESULT";
+      setOptimisticContent(isSubagentResult ? null : runningBatch.userContent);
+      setOptimisticImages(isSubagentResult ? [] : (runningBatch.attachments ?? []).map((a) => a.url));
     }
     try {
       const stream = await watchStream(convoId, controller.signal);
@@ -539,7 +556,9 @@ export function ChatPage() {
         const runningBatch = loaded.find((b) => b.status === "RUNNING");
         if (runningBatch) {
           setRunningConvoIds((prev) => new Set(prev).add(convoId));
-          attachWatch(convoId, runningBatch);
+          if (streamConvoIdRef.current !== convoId) {
+            void attachWatch(convoId, runningBatch);
+          }
         } else {
           setPendingInterjections((previous) => ({ ...previous, [convoId]: [] }));
         }
@@ -1465,7 +1484,13 @@ export function ChatPage() {
                     const answerEvent = contentEvents[contentEvents.length - 1];
                     return (
                     <div key={batch.id} className="space-y-2">
-                      {/* User bubble */}
+                      {batch.type === "SUBAGENT_RESULT" ? (
+                        <div className="flex justify-center py-1">
+                          <div className="max-w-full whitespace-pre-wrap rounded-lg border bg-muted/50 px-4 py-2 text-center text-xs text-muted-foreground">
+                            {batch.userContent}
+                          </div>
+                        </div>
+                      ) : (
                       <div className="flex flex-col items-end">
                         <div className={`flex items-start justify-end gap-2 ${editingBatchId === batch.id ? "w-full" : ""}`}>
                           <div className={`flex ${editingBatchId === batch.id ? "w-full sm:w-[80%]" : "max-w-[95%] sm:max-w-[80%]"} flex-col`}>
@@ -1529,6 +1554,7 @@ export function ChatPage() {
                           </Avatar>
                         </div>
                       </div>
+                      )}
                       {/* Agent response bubble */}
                       {batch.events.length > 0 && (
                         <div className="w-full min-w-0">

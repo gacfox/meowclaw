@@ -26,8 +26,9 @@ public class SpawnSubagentTool {
         this.subagentService = subagentService;
     }
 
-    @AgenticTool(name = TOOL_NAME, description = "创建子智能体在独立上下文中执行任务。工具立即返回，多个子任务并发运行；"
-            + "所有子任务完成后其结果会自动汇总提供，届时再继续决策。agent_id缺省时创建general子智能体，"
+    @AgenticTool(name = TOOL_NAME, description = "异步创建子智能体在独立上下文中执行任务。工具立即返回，多个子任务并发运行；"
+            + "每个子任务完成后系统都会自动通知，无需轮询。派发后可以继续其他工作或结束本轮；"
+            + "如果后续工作依赖全部直接子任务结果，可调用wait_for_subagent主动等待。agent_id缺省时创建general子智能体，"
             + "allowed_tools仅是当前可用工具列表的子集且不允许包含spawn_subagent；传入agent_id时创建对应专业子智能体，"
             + "使用其自身完整配置，不能同时传allowed_tools。")
     public String spawn(@AgenticToolParam(name = "param", description = "子智能体任务参数") SpawnSubagentParam param,

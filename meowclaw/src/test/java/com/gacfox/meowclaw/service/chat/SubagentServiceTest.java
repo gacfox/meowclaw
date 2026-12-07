@@ -3,6 +3,7 @@ package com.gacfox.meowclaw.service.chat;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gacfox.meowclaw.entity.Agent;
 import com.gacfox.meowclaw.entity.Conversation;
+import com.gacfox.proarc.agentic.agent.AgentContext;
 import com.gacfox.meowclaw.repository.AgentRepository;
 import com.gacfox.meowclaw.repository.AgentSubagentRelationRepository;
 import com.gacfox.meowclaw.repository.ConversationRepository;
@@ -10,11 +11,16 @@ import com.gacfox.meowclaw.util.JsonUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.beans.factory.ObjectProvider;
 import reactor.core.publisher.Flux;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -25,6 +31,8 @@ class SubagentServiceTest {
     private ConversationRepository conversationRepository;
     private AgentRepository agentRepository;
     private AgentSubagentRelationRepository relationRepository;
+    private SubagentRegistry subagentRegistry;
+    private ChatService chatService;
     private SubagentService service;
     private Conversation parent;
 
@@ -34,12 +42,14 @@ class SubagentServiceTest {
         conversationRepository = mock(ConversationRepository.class);
         agentRepository = mock(AgentRepository.class);
         relationRepository = mock(AgentSubagentRelationRepository.class);
-        ChatService chatService = mock(ChatService.class);
+        subagentRegistry = new SubagentRegistry();
+        chatService = mock(ChatService.class);
         ObjectProvider<ChatService> chatServiceProvider = mock(ObjectProvider.class);
         when(chatServiceProvider.getObject()).thenReturn(chatService);
         when(chatService.chat(anyLong(), anyString(), anyList())).thenReturn(Flux.empty());
         service = new SubagentService(conversationRepository, agentRepository, relationRepository,
-                mock(SubagentRegistry.class), chatServiceProvider, new JsonUtil(new ObjectMapper()));
+                subagentRegistry, new SubagentResultFormatter(new ClassPathResource("prompt/subagent-result-prompt.md")),
+                chatServiceProvider, new JsonUtil(new ObjectMapper()));
         parent = new Conversation();
         parent.setId(1L);
         parent.setAgentId(2L);
@@ -94,6 +104,55 @@ class SubagentServiceTest {
         assertThatThrownBy(() -> service.spawnProfessional(1L, "call-1", "任务", "任务", 8L))
                 .hasMessageContaining("未允许作为子智能体");
         verify(conversationRepository, never()).save(any());
+    }
+
+    @Test
+    void spawnReturnsImmediatelyWhileChildIsStillRunning() {
+        when(chatService.chat(anyLong(), anyString(), anyList())).thenReturn(Flux.never());
+
+        String result = service.spawn(1L, "call-1", "搜索资料", "搜索", List.of("read"));
+
+        assertThat(result).contains("已异步启动", "完成后系统都会自动通知");
+        assertThat(subagentRegistry.childrenOf(1L)).hasSize(1);
+        verify(chatService, never()).onSubagentCompleted(anyLong());
+    }
+
+    @Test
+    void childCompletionNotifiesParentWithoutUserInput() {
+        service.spawn(1L, "call-1", "搜索资料", "搜索", List.of("read"));
+
+        verify(chatService).onSubagentCompleted(1L);
+    }
+
+    @Test
+    void waitConsumesCompletedResultsOnce() {
+        subagentRegistry.register(1L,
+                new ChildHandle(11L, 100L, "任务", CompletableFuture.completedFuture("结果")));
+
+        String result = service.awaitChildren(1L, context(1L));
+
+        assertThat(result).contains("任务", "结果");
+        assertThat(subagentRegistry.childrenOf(1L)).isEmpty();
+        assertThat(service.awaitChildren(1L, context(1L))).contains("没有需要等待");
+    }
+
+    @Test
+    void waitCanBeInterruptedByStopRequest() {
+        subagentRegistry.register(1L, new ChildHandle(11L, 100L, "任务", new CompletableFuture<>()));
+        AgentContext context = context(1L);
+        context.requestStop();
+
+        String result = service.awaitChildren(1L, context);
+
+        assertThat(result).contains("停止");
+        assertThat(subagentRegistry.childrenOf(1L)).hasSize(1);
+    }
+
+    private AgentContext context(Long conversationId) {
+        return AgentContext.builder()
+                .messages(new ArrayList<>())
+                .variables(new ConcurrentHashMap<>(Map.of("conversationId", conversationId)))
+                .build();
     }
 
     private Agent professionalAgent(boolean allowed) {
