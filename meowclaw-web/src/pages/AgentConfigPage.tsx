@@ -365,11 +365,12 @@ export function AgentConfigPage() {
             <DialogTitle>{editing ? "编辑智能体" : "添加智能体"}</DialogTitle>
           </DialogHeader>
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-5">
               <TabsTrigger value="basic">基本</TabsTrigger>
               <TabsTrigger value="models">模型</TabsTrigger>
               <TabsTrigger value="tools">工具</TabsTrigger>
-              <TabsTrigger value="advanced">高级</TabsTrigger>
+              <TabsTrigger value="memory">记忆</TabsTrigger>
+              <TabsTrigger value="advanced">子智能体</TabsTrigger>
             </TabsList>
             <TabsContent value="basic" className="flex flex-col gap-4 pt-2">
               <div className="flex flex-col gap-2">
@@ -383,6 +384,14 @@ export function AgentConfigPage() {
                   onChange={(e) => setForm({ ...form, persona: e.target.value })}
                   rows={8}
                   placeholder="描述该智能体的角色与风格..."
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>工作区路径</Label>
+                <Input
+                  value={form.workspaceFolder}
+                  onChange={(e) => setForm({ ...form, workspaceFolder: e.target.value })}
+                  placeholder="留空则自动生成"
                 />
               </div>
             </TabsContent>
@@ -484,20 +493,17 @@ export function AgentConfigPage() {
                 )}
               </div>
             </TabsContent>
-            <TabsContent value="advanced" className="flex flex-col gap-4 pt-2">
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="aggressive-memory-recall">激进记忆召回</Label>
-                  <Switch
-                    id="aggressive-memory-recall"
-                    checked={form.aggressiveMemoryRecall}
-                    onCheckedChange={(checked) => setForm({ ...form, aggressiveMemoryRecall: checked })}
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  开启后，每次对话都会自动用您的输入召回相关记忆并注入提示词，无需智能体主动调用 memory_recall 工具
-                </p>
+            <TabsContent value="memory" className="flex flex-col gap-4 pt-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="aggressive-memory-recall">激进记忆召回</Label>
+                <Switch
+                  id="aggressive-memory-recall"
+                  checked={form.aggressiveMemoryRecall}
+                  onCheckedChange={(checked) => setForm({ ...form, aggressiveMemoryRecall: checked })}
+                />
               </div>
+            </TabsContent>
+            <TabsContent value="advanced" className="flex flex-col gap-4 pt-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="allow-as-subagent">允许作为子智能体</Label>
                 <Switch
@@ -515,9 +521,6 @@ export function AgentConfigPage() {
                   rows={3}
                   placeholder="描述该智能体擅长的任务，供主智能体编排调度时参考..."
                 />
-                <p className="text-xs text-muted-foreground">
-                  作为专业子智能体被委派时，该描述会注入主智能体的系统提示词；未开启「允许作为子智能体」时不生效
-                </p>
               </div>
               <div className="flex flex-col gap-2">
                 <Label>专业子智能体</Label>
@@ -530,14 +533,6 @@ export function AgentConfigPage() {
                   placeholder="选择专业子智能体"
                   searchPlaceholder="搜索专业子智能体"
                   emptyText="无可用专业子智能体"
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label>工作区路径</Label>
-                <Input
-                  value={form.workspaceFolder}
-                  onChange={(e) => setForm({ ...form, workspaceFolder: e.target.value })}
-                  placeholder="留空则自动生成"
                 />
               </div>
             </TabsContent>
