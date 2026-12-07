@@ -29,6 +29,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Trash2, RefreshCw, PackageCheck, Upload, FileArchive } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -60,21 +61,51 @@ export function SkillPage() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const openUpload = () => {
     setPendingFile(null);
+    setIsDragging(false);
     setUploadOpen(true);
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const selectPendingFile = (file: File | undefined) => {
     if (!file) return;
     if (!file.name.toLowerCase().endsWith(".zip")) {
       toast.error("仅支持 .zip 格式");
       return;
     }
     setPendingFile(file);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    selectPendingFile(e.target.files?.[0]);
+    e.target.value = "";
+  };
+
+  const handleDragEnter = (e: React.DragEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    if (!uploading) setIsDragging(true);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = uploading ? "none" : "copy";
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setIsDragging(false);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (uploading) return;
+    selectPendingFile(e.dataTransfer.files?.[0]);
   };
 
   const handleUpload = async () => {
@@ -232,24 +263,46 @@ export function SkillPage() {
             <p className="text-sm text-muted-foreground">
               上传 ZIP 压缩包，根目录必须包含 <code>SKILL.md</code>，frontmatter 至少声明 <code>name</code>。
             </p>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" type="button" onClick={() => fileInputRef.current?.click()}>
-                <Upload className="mr-1 size-4" />
-                选择 ZIP 文件
-              </Button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".zip"
-                className="hidden"
-                onChange={handleFileChange}
-              />
-              {pendingFile && (
-                <span className="truncate text-sm text-muted-foreground" title={pendingFile.name}>
-                  {pendingFile.name} ({formatSize(pendingFile.size)})
-                </span>
+            <button
+              type="button"
+              className={cn(
+                "flex min-h-44 w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-8 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60",
+                isDragging
+                  ? "border-primary bg-primary/5"
+                  : "border-input bg-muted/20 hover:border-primary/60 hover:bg-muted/40",
               )}
-            </div>
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+              onDragEnter={handleDragEnter}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+            >
+              {pendingFile ? (
+                <>
+                  <FileArchive className="size-9 text-muted-foreground" strokeWidth={1.5} />
+                  <span className="max-w-full truncate text-sm font-medium" title={pendingFile.name}>
+                    {pendingFile.name}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {formatSize(pendingFile.size)} · 点击或拖拽可重新选择
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Upload className="size-9 text-muted-foreground" strokeWidth={1.5} />
+                  <span className="text-sm font-medium">拖拽 ZIP 文件到此处</span>
+                  <span className="text-xs text-muted-foreground">或点击选择文件</span>
+                </>
+              )}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".zip"
+              className="hidden"
+              onChange={handleFileChange}
+            />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setUploadOpen(false)}>取消</Button>
