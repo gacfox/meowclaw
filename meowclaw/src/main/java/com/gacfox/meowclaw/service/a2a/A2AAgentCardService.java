@@ -9,6 +9,7 @@ import org.a2aproject.sdk.spec.AgentInterface;
 import org.a2aproject.sdk.spec.AgentSkill;
 import org.a2aproject.sdk.spec.SecurityRequirement;
 import org.a2aproject.sdk.spec.TransportProtocol;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +21,7 @@ public class A2AAgentCardService {
     private final AgentRepository agentRepository;
     private final A2AConfigService configService;
 
+    @Autowired
     public A2AAgentCardService(AgentRepository agentRepository, A2AConfigService configService) {
         this.agentRepository = agentRepository;
         this.configService = configService;

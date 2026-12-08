@@ -18,6 +18,7 @@ import org.a2aproject.sdk.spec.TaskState;
 import org.a2aproject.sdk.spec.TextPart;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -34,6 +35,7 @@ public class MeowclawA2AAgentExecutor implements AgentExecutor {
     private final ObjectMapper objectMapper;
     private final TaskStore taskStore;
 
+    @Autowired
     public MeowclawA2AAgentExecutor(ChatService chatService,
                                     A2AConversationService conversationService,
                                     A2ARunRegistry runRegistry,

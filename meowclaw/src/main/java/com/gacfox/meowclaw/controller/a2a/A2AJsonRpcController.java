@@ -11,6 +11,7 @@ import org.a2aproject.sdk.jsonrpc.common.json.JsonUtil;
 import org.a2aproject.sdk.server.ServerCallContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,6 +38,7 @@ public class A2AJsonRpcController {
     private final ServerCallContextFactory contextFactory;
     private final ScheduledExecutorService heartbeatExecutor;
 
+    @Autowired
     public A2AJsonRpcController(JsonRpcRequestDispatcher dispatcher, ServerCallContextFactory contextFactory,
                                 ScheduledExecutorService a2aSseHeartbeatExecutor) {
         this.dispatcher = dispatcher;

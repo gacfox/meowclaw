@@ -7,6 +7,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
@@ -27,6 +28,7 @@ public class A2AAuthenticationFilter extends OncePerRequestFilter {
     private final A2AConfigService configService;
     private final ObjectMapper objectMapper;
 
+    @Autowired
     public A2AAuthenticationFilter(A2AConfigService configService, ObjectMapper objectMapper) {
         this.configService = configService;
         this.objectMapper = objectMapper;

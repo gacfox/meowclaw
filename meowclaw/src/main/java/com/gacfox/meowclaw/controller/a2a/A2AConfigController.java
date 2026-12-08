@@ -8,6 +8,7 @@ import com.gacfox.meowclaw.service.a2a.A2AConfigService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class A2AConfigController {
     private final A2AConfigService configService;
 
+    @Autowired
     public A2AConfigController(A2AConfigService configService) {
         this.configService = configService;
     }

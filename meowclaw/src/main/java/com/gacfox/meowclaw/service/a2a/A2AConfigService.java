@@ -6,6 +6,7 @@ import com.gacfox.meowclaw.dto.a2a.A2AConfigDTO;
 import com.gacfox.meowclaw.dto.a2a.UpdateA2AConfigRequest;
 import com.gacfox.meowclaw.repository.AgentRepository;
 import com.gacfox.meowclaw.service.system.SystemConfigService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +32,7 @@ public class A2AConfigService {
     private final AgentRepository agentRepository;
     private final SecureRandom secureRandom = new SecureRandom();
 
+    @Autowired
     public A2AConfigService(SystemConfigService systemConfigService, AgentRepository agentRepository) {
         this.systemConfigService = systemConfigService;
         this.agentRepository = agentRepository;

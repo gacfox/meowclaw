@@ -25,6 +25,7 @@ import org.a2aproject.sdk.spec.TextPart;
 import org.a2aproject.sdk.spec.util.PageToken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataAccessException;
@@ -49,6 +50,7 @@ public class SpringDataA2ATaskStore implements TaskStore, TaskStateProvider {
     private final EntityManager entityManager;
     private final Map<String, Object> saveLocks = new ConcurrentHashMap<>();
 
+    @Autowired
     public SpringDataA2ATaskStore(A2ATaskRepository taskRepository,
                                   TaskAuthorizationProvider authorizationProvider,
                                   EntityManager entityManager) {

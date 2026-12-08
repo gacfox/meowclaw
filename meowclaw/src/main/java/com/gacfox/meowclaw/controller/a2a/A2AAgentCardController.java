@@ -5,6 +5,7 @@ import com.gacfox.meowclaw.service.a2a.A2AConfigService;
 import com.gacfox.meowclaw.service.a2a.A2AConstants;
 import jakarta.servlet.http.HttpServletRequest;
 import org.a2aproject.sdk.spec.AgentCard;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,7 @@ public class A2AAgentCardController {
     private final A2AAgentCardService agentCardService;
     private final A2AConfigService configService;
 
+    @Autowired
     public A2AAgentCardController(A2AAgentCardService agentCardService, A2AConfigService configService) {
         this.agentCardService = agentCardService;
         this.configService = configService;

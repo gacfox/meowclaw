@@ -5,6 +5,7 @@ import com.gacfox.meowclaw.entity.Conversation;
 import com.gacfox.meowclaw.service.chat.ConversationService;
 import com.gacfox.meowclaw.service.guardrail.GuardrailPolicyService;
 import org.a2aproject.sdk.spec.InvalidParamsError;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +17,7 @@ public class A2AConversationService {
     private final ConversationService conversationService;
     private final GuardrailPolicyService guardrailPolicyService;
 
+    @Autowired
     public A2AConversationService(com.gacfox.meowclaw.repository.A2AContextRepository contextRepository,
                                   ConversationService conversationService,
                                   GuardrailPolicyService guardrailPolicyService) {
