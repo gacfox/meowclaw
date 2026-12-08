@@ -66,6 +66,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                             return requested;
                         }
                         if (resourcePath.startsWith("api/") || resourcePath.startsWith("upload/")
+                                || resourcePath.startsWith("a2a/") || resourcePath.startsWith(".well-known/")
                                 || resourcePath.contains(".")) {
                             return null;
                         }

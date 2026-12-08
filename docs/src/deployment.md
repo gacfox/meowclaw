@@ -19,6 +19,8 @@ java -jar meowclaw-0.0.1-SNAPSHOT.jar
 
 - `/api/**`
 - `/upload/**`
+- `/a2a/**`
+- `/.well-known/**`
 - 静态文件路径
 
 ## 环境变量

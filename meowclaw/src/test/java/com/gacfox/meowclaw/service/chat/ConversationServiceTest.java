@@ -52,6 +52,8 @@ class ConversationServiceTest {
                 conversationConverter, mock(ConversationHistoryConverter.class),
                 mock(ChatEventBatchConverter.class), mock(ChatEventConverter.class),
                 mock(GuardrailPolicyService.class), projectRepository, projectConverter,
+                mock(com.gacfox.meowclaw.repository.A2AContextRepository.class),
+                mock(com.gacfox.meowclaw.repository.A2ATaskRepository.class),
                 objectMapper, new JsonUtil(objectMapper));
         when(conversationRepository.save(any(Conversation.class))).thenAnswer(invocation -> {
             Conversation conversation = invocation.getArgument(0);

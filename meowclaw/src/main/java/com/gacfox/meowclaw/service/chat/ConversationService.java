@@ -46,6 +46,8 @@ public class ConversationService {
     private final GuardrailPolicyService guardrailPolicyService;
     private final ProjectRepository projectRepository;
     private final ProjectConverter projectConverter;
+    private final A2AContextRepository a2aContextRepository;
+    private final A2ATaskRepository a2aTaskRepository;
 
     @Autowired
     public ConversationService(ConversationRepository conversationRepository,
@@ -61,6 +63,8 @@ public class ConversationService {
                                GuardrailPolicyService guardrailPolicyService,
                                ProjectRepository projectRepository,
                                ProjectConverter projectConverter,
+                               A2AContextRepository a2aContextRepository,
+                               A2ATaskRepository a2aTaskRepository,
                                ObjectMapper objectMapper,
                                JsonUtil jsonUtil) {
         this.objectMapper = objectMapper;
@@ -78,6 +82,8 @@ public class ConversationService {
         this.guardrailPolicyService = guardrailPolicyService;
         this.projectRepository = projectRepository;
         this.projectConverter = projectConverter;
+        this.a2aContextRepository = a2aContextRepository;
+        this.a2aTaskRepository = a2aTaskRepository;
     }
 
     /**
@@ -258,6 +264,10 @@ public class ConversationService {
         chatEventBatchRepository.deleteByConversationId(id);
         contextRecapRepository.deleteByConversationId(id);
         messageRepository.deleteByConversationId(id);
+        a2aContextRepository.findByConversationId(id).ifPresent(context -> {
+            a2aTaskRepository.deleteByContextId(context.getContextId());
+            a2aContextRepository.delete(context);
+        });
         conversationRepository.delete(conv);
     }
 

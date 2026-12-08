@@ -42,7 +42,9 @@ class AgentServiceSubagentRelationTest {
             dto.setAllowAsSubagent(agent.getAllowAsSubagent());
             return dto;
         });
-        service = new AgentService(agentRepository, agentConverter, environmentVariableRepository, relationRepository);
+        service = new AgentService(agentRepository, agentConverter, environmentVariableRepository, relationRepository,
+                mock(com.gacfox.meowclaw.repository.A2AContextRepository.class),
+                mock(com.gacfox.meowclaw.repository.A2ATaskRepository.class));
         ReflectionTestUtils.setField(service, "workspaceDir", "./target/test-subagent-workspace-" + UUID.randomUUID());
         when(agentRepository.save(any(Agent.class))).thenAnswer(invocation -> {
             Agent agent = invocation.getArgument(0);

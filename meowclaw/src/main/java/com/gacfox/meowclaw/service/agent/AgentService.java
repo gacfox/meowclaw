@@ -6,6 +6,9 @@ import com.gacfox.meowclaw.dto.agent.CreateAgentRequest;
 import com.gacfox.meowclaw.dto.agent.UpdateAgentRequest;
 import com.gacfox.meowclaw.entity.Agent;
 import com.gacfox.meowclaw.entity.AgentSubagentRelation;
+import com.gacfox.meowclaw.entity.A2AContext;
+import com.gacfox.meowclaw.repository.A2AContextRepository;
+import com.gacfox.meowclaw.repository.A2ATaskRepository;
 import com.gacfox.meowclaw.repository.AgentRepository;
 import com.gacfox.meowclaw.repository.AgentSubagentRelationRepository;
 import com.gacfox.meowclaw.repository.EnvironmentVariableRepository;
@@ -32,6 +35,8 @@ public class AgentService {
     private final AgentConverter agentConverter;
     private final EnvironmentVariableRepository environmentVariableRepository;
     private final AgentSubagentRelationRepository agentSubagentRelationRepository;
+    private final A2AContextRepository a2aContextRepository;
+    private final A2ATaskRepository a2aTaskRepository;
 
     @Value("${meowclaw.workspace-dir}")
     private String workspaceDir;
@@ -42,11 +47,15 @@ public class AgentService {
     @Autowired
     public AgentService(AgentRepository agentRepository, AgentConverter agentConverter,
                         EnvironmentVariableRepository environmentVariableRepository,
-                        AgentSubagentRelationRepository agentSubagentRelationRepository) {
+                        AgentSubagentRelationRepository agentSubagentRelationRepository,
+                        A2AContextRepository a2aContextRepository,
+                        A2ATaskRepository a2aTaskRepository) {
         this.agentRepository = agentRepository;
         this.agentConverter = agentConverter;
         this.environmentVariableRepository = environmentVariableRepository;
         this.agentSubagentRelationRepository = agentSubagentRelationRepository;
+        this.a2aContextRepository = a2aContextRepository;
+        this.a2aTaskRepository = a2aTaskRepository;
     }
 
     @Transactional(readOnly = true)
@@ -165,6 +174,10 @@ public class AgentService {
         deleteAvatarFile(agent.getAvatarUrl());
         environmentVariableRepository.deleteByAgentId(id);
         agentSubagentRelationRepository.deleteByParentAgentId(id);
+        for (A2AContext context : a2aContextRepository.findByAgentId(id)) {
+            a2aTaskRepository.deleteByContextId(context.getContextId());
+            a2aContextRepository.delete(context);
+        }
         agentRepository.delete(agent);
     }
 

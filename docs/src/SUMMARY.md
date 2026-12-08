@@ -24,6 +24,10 @@
 - [大语言模型与向量嵌入模型](models.md)
 - [安全护栏](guardrails.md)
 
+# 外部集成
+
+- [A2A 服务端](a2a-server.md)
+
 # 观测与维护
 
 - [Token 统计、追踪与资源监控](observability.md)

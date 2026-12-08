@@ -20,7 +20,21 @@
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <proarc.version>1.1-SNAPSHOT</proarc.version>
+        <a2a.version>1.5.1.Final</a2a.version>
+        <a2a.spring.version>0.2.0</a2a.spring.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.a2aproject.sdk</groupId>
+                <artifactId>a2a-java-sdk-bom</artifactId>
+                <version>${a2a.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <!-- Spring -->
@@ -151,6 +165,21 @@
             <groupId>io.modelcontextprotocol.sdk</groupId>
             <artifactId>mcp</artifactId>
             <version>2.0.0</version>
+        </dependency>
+        <!-- A2A server: official Java SDK with the Spring MVC integration -->
+        <dependency>
+            <groupId>io.github.soheilqalamkari</groupId>
+            <artifactId>a2a-spring-boot-starter-web</artifactId>
+            <version>${a2a.spring.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.soheilqalamkari</groupId>
+            <artifactId>a2a-spring-boot-autoconfigure</artifactId>
+            <version>${a2a.spring.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.a2aproject.sdk</groupId>
+            <artifactId>a2a-java-sdk-transport-jsonrpc</artifactId>
         </dependency>
     </dependencies>
 

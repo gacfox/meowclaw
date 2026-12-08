@@ -1,4 +1,5 @@
 export type * from "./common";
+export type * from "./a2a";
 export type * from "./user";
 export type * from "./agent";
 export type * from "./model";

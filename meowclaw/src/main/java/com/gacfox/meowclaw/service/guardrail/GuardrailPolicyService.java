@@ -144,6 +144,16 @@ public class GuardrailPolicyService {
     }
 
     /**
+     * A2A 等无人值守外部协议使用的内置无限制策略 ID。
+     */
+    @Transactional(readOnly = true)
+    public Long getUnlimitedPolicyId() {
+        return guardrailPolicyRepository.findByName(POLICY_UNLIMITED)
+                .orElseThrow(() -> new IllegalStateException("内置安全护栏策略缺失: " + POLICY_UNLIMITED))
+                .getId();
+    }
+
+    /**
      * 会话未显式指定策略时的生效默认策略ID：定时任务会话无人值守，默认无限制模式，其余会话默认工作区读写模式
      */
     @Transactional(readOnly = true)

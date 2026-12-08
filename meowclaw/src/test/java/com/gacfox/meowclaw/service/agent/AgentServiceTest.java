@@ -42,7 +42,8 @@ class AgentServiceTest {
             return dto;
         });
         service = new AgentService(agentRepository, agentConverter, environmentVariableRepository,
-                agentSubagentRelationRepository);
+                agentSubagentRelationRepository, mock(com.gacfox.meowclaw.repository.A2AContextRepository.class),
+                mock(com.gacfox.meowclaw.repository.A2ATaskRepository.class));
         when(agentRepository.save(any(Agent.class))).thenAnswer(invocation -> {
             Agent agent = invocation.getArgument(0);
             if (agent.getId() == null) agent.setId(1L);

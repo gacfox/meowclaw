@@ -375,3 +375,33 @@ COMMENT ON TABLE mc_memory_node_entity IS '记忆节点实体关联表';
 CREATE INDEX IF NOT EXISTS idx_mc_memory_node_entity_agent_id ON mc_memory_node_entity (agent_id);
 CREATE INDEX IF NOT EXISTS idx_mc_memory_node_entity_node_id ON mc_memory_node_entity (node_id);
 CREATE INDEX IF NOT EXISTS idx_mc_memory_node_entity_entity_id ON mc_memory_node_entity (entity_id);
+
+CREATE TABLE IF NOT EXISTS mc_a2a_context
+(
+    context_id      VARCHAR(255) NOT NULL COMMENT 'A2A上下文ID',
+    agent_id        BIGINT       NOT NULL COMMENT '关联智能体ID',
+    conversation_id BIGINT       NOT NULL COMMENT '关联Meowclaw会话ID',
+    created_at      BIGINT       NOT NULL COMMENT '创建时间戳',
+    PRIMARY KEY (context_id)
+);
+COMMENT ON TABLE mc_a2a_context IS 'A2A上下文与Meowclaw会话映射表';
+CREATE UNIQUE INDEX IF NOT EXISTS uk_mc_a2a_context_conversation ON mc_a2a_context (conversation_id);
+CREATE INDEX IF NOT EXISTS idx_mc_a2a_context_agent_id ON mc_a2a_context (agent_id);
+
+CREATE TABLE IF NOT EXISTS mc_a2a_task
+(
+    task_id          VARCHAR(255) NOT NULL COMMENT 'A2A任务ID',
+    context_id       VARCHAR(255) COMMENT 'A2A上下文ID',
+    state            VARCHAR(64)  NOT NULL COMMENT 'A2A任务状态',
+    status_timestamp TIMESTAMP(9) NOT NULL COMMENT '任务状态更新时间',
+    task_data        TEXT         NOT NULL COMMENT 'SDK序列化的完整任务JSON',
+    finalized_at     TIMESTAMP COMMENT '任务终态时间',
+    PRIMARY KEY (task_id)
+);
+COMMENT ON TABLE mc_a2a_task IS 'A2A任务持久化表';
+CREATE INDEX IF NOT EXISTS idx_mc_a2a_task_context_order
+    ON mc_a2a_task (context_id, status_timestamp, task_id);
+CREATE INDEX IF NOT EXISTS idx_mc_a2a_task_state_order
+    ON mc_a2a_task (state, status_timestamp, task_id);
+CREATE INDEX IF NOT EXISTS idx_mc_a2a_task_order
+    ON mc_a2a_task (status_timestamp, task_id);

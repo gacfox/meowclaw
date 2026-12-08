@@ -23,6 +23,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { A2AConfigCard } from "@/components/system-config/A2AConfigCard";
 import {
   Dialog,
   DialogContent,
@@ -278,6 +279,8 @@ export function SystemConfigPage() {
           </div>
         </CardContent>
       </Card>
+
+      <A2AConfigCard />
 
       <Card>
         <CardHeader>

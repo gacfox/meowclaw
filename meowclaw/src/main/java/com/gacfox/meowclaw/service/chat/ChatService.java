@@ -138,7 +138,11 @@ public class ChatService {
     /**
      * 进行中的会话执行：事件流与协作式停止入口
      */
+    public record ChatRun(String runId, Flux<ChatEventDTO> events) {
+    }
+
     private static final class ActiveRun {
+        private final String runId = UUID.randomUUID().toString();
         private final Sinks.Many<ChatEventDTO> sink = Sinks.many().replay().all();
         private final InterjectionQueue interjections = new InterjectionQueue();
         private final AtomicBoolean stopRequested = new AtomicBoolean();
@@ -185,14 +189,26 @@ public class ChatService {
 
     Flux<ChatEventDTO> chat(Long conversationId, String userContent, List<String> images,
                             String reasoningEffort, String batchType) {
+        return chatWithRunId(conversationId, userContent, images, reasoningEffort, batchType).events();
+    }
+
+    /**
+     * 启动聊天并返回本次运行的唯一标识，供外部协议精确停止同一次执行。
+     */
+    public ChatRun chatWithRunId(Long conversationId, String userContent, List<String> images) {
+        return chatWithRunId(conversationId, userContent, images, null, TYPE_USER);
+    }
+
+    private ChatRun chatWithRunId(Long conversationId, String userContent, List<String> images,
+                                  String reasoningEffort, String batchType) {
         ActiveRun run = new ActiveRun();
         if (activeRuns.putIfAbsent(conversationId, run) != null) {
-            return Flux.just(ChatEventDTO.builder()
-                    .type("error").content("当前会话正在执行中，请稍后再试").build());
+            return new ChatRun(run.runId, Flux.just(ChatEventDTO.builder()
+                    .type("error").content("当前会话正在执行中，请稍后再试").build()));
         }
         Schedulers.boundedElastic().schedule(() ->
                 startChat(conversationId, userContent, images, batchType, run, reasoningEffort));
-        return run.sink.asFlux();
+        return new ChatRun(run.runId, run.sink.asFlux());
     }
 
     /**
@@ -294,8 +310,15 @@ public class ChatService {
      * @return true表示停止请求已受理，false表示会话未在执行中
      */
     public boolean stop(Long conversationId) {
+        return stop(conversationId, null);
+    }
+
+    /**
+     * 按运行标识停止会话，expectedRunId 不为空时仅停止同一次执行，避免误伤后续会话任务。
+     */
+    public boolean stop(Long conversationId, String expectedRunId) {
         ActiveRun run = activeRuns.get(conversationId);
-        if (run == null) {
+        if (run == null || (expectedRunId != null && !expectedRunId.equals(run.runId))) {
             return false;
         }
         closeInterjections(run);
