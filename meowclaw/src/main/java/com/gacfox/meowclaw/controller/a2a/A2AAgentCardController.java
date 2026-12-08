@@ -1,9 +1,6 @@
 package com.gacfox.meowclaw.controller.a2a;
 
 import com.gacfox.meowclaw.service.a2a.A2AAgentCardService;
-import com.gacfox.meowclaw.service.a2a.A2AConfigService;
-import com.gacfox.meowclaw.service.a2a.A2AConstants;
-import jakarta.servlet.http.HttpServletRequest;
 import org.a2aproject.sdk.spec.AgentCard;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.CacheControl;
@@ -13,24 +10,24 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 按智能体维度暴露 agent card。
+ * <p>
+ * 认证与"服务是否开启"由 {@link com.gacfox.meowclaw.interceptor.web.AuthInterceptor} 统一裁决，
+ * 能进到这里即代表请求已通过 API Key 校验。
+ */
 @RestController
 public class A2AAgentCardController {
     private final A2AAgentCardService agentCardService;
-    private final A2AConfigService configService;
 
     @Autowired
-    public A2AAgentCardController(A2AAgentCardService agentCardService, A2AConfigService configService) {
+    public A2AAgentCardController(A2AAgentCardService agentCardService) {
         this.agentCardService = agentCardService;
-        this.configService = configService;
     }
 
     @GetMapping(value = "/.well-known/{agentId:[0-9]+}/agent-card.json", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<String> getAgentCard(@PathVariable Long agentId, HttpServletRequest request)
+    public ResponseEntity<String> getAgentCard(@PathVariable Long agentId)
             throws org.a2aproject.sdk.jsonrpc.common.json.JsonProcessingException {
-        if (!configService.isEnabled()
-                || !Boolean.TRUE.equals(request.getAttribute(A2AConstants.AUTHENTICATED_ATTRIBUTE))) {
-            return ResponseEntity.notFound().build();
-        }
         AgentCard card = agentCardService.getAgentCard(agentId);
         if (card == null) {
             return ResponseEntity.notFound().build();

@@ -41,7 +41,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(authInterceptor)
-                .addPathPatterns("/api/**")
+                .addPathPatterns("/api/**", "/a2a/**", "/.well-known/**", "/a2a", "/.well-known")
                 .excludePathPatterns(
                         "/api/auth/login",
                         "/api/auth/check-init",
@@ -66,7 +66,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                             return requested;
                         }
                         if (resourcePath.startsWith("api/") || resourcePath.startsWith("upload/")
-                                || resourcePath.startsWith("a2a/") || resourcePath.startsWith(".well-known/")
+                                || resourcePath.equals("a2a") || resourcePath.startsWith("a2a/")
+                                || resourcePath.equals(".well-known") || resourcePath.startsWith(".well-known/")
                                 || resourcePath.contains(".")) {
                             return null;
                         }

@@ -39,8 +39,9 @@ public class A2ATaskAuthorizationProvider implements TaskAuthorizationProvider {
     private boolean allowed(ServerCallContext context) {
         if (context == null) return false;
         User user = context.getUser();
-        boolean allowed = user != null && user.isAuthenticated()
-                && A2AConstants.API_KEY_USERNAME.equals(user.getUsername());
+        // 认证已在 AuthInterceptor 完成，这里只回答"当前调用者是否可信"。
+        // 单一全局 API Key 不对应具体用户，因此不存在任务归属隔离。
+        boolean allowed = user != null && user.isAuthenticated();
         if (!allowed) {
             log.debug("A2A task authorization denied: user={}, authenticated={}",
                     user == null ? null : user.getUsername(), user != null && user.isAuthenticated());
