@@ -1,11 +1,24 @@
-import { useRef, type RefObject } from "react";
+import { useRef, useState, type DragEvent, type RefObject } from "react";
 import { toast } from "sonner";
-import { ArrowUp, Brain, Loader2, Plus, Shield, Square, X } from "lucide-react";
+import { ArrowUp, Brain, ImagePlus, Loader2, Plus, Shield, Square, X } from "lucide-react";
 import type { GuardrailPolicyDTO } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { ContextUsageGauge } from "./ContextUsageGauge";
+
+const SUPPORTED_IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
+const SUPPORTED_IMAGE_TYPES = new Set(SUPPORTED_IMAGE_ACCEPT.split(","));
+
+function isFileDrag(event: DragEvent): boolean {
+  return Array.from(event.dataTransfer.types).includes("Files");
+}
+
+function hasSupportedImage(dataTransfer: DataTransfer): boolean {
+  const fileItems = Array.from(dataTransfer.items).filter((item) => item.kind === "file");
+  return fileItems.length === 0 || fileItems.some((item) => SUPPORTED_IMAGE_TYPES.has(item.type));
+}
 
 export interface ChatPendingImage {
   dataUrl: string;
@@ -58,9 +71,83 @@ export function ChatComposer({
   onPolicyChange,
 }: ChatComposerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dragDepthRef = useRef(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const canAddImages = canVision && !isRunning;
+
+  const ensureCanAddImages = () => {
+    if (isRunning) {
+      toast.error("执行中仅支持文本插嘴");
+      return false;
+    }
+    if (!canVision) {
+      toast.error("当前模型不支持图片输入");
+      return false;
+    }
+    return true;
+  };
+
+  const resetDragState = () => {
+    dragDepthRef.current = 0;
+    setIsDragging(false);
+  };
+
+  const handleDragEnter = (event: DragEvent<HTMLDivElement>) => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setIsDragging(canAddImages && hasSupportedImage(event.dataTransfer));
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    const canDrop = canAddImages && hasSupportedImage(event.dataTransfer);
+    event.dataTransfer.dropEffect = canDrop ? "copy" : "none";
+    setIsDragging(canDrop);
+  };
+
+  const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    if (!isFileDrag(event)) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setIsDragging(false);
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    resetDragState();
+    if (!ensureCanAddImages()) return;
+    const files = Array.from(event.dataTransfer.files);
+    const images = files.filter((file) => SUPPORTED_IMAGE_TYPES.has(file.type));
+    if (images.length === 0) {
+      toast.error("仅支持 PNG、JPEG、WebP 或 GIF 图片");
+      return;
+    }
+    onFilesSelected(images);
+  };
 
   return (
-    <div className="rounded-2xl border border-input bg-background px-3 pb-2 pt-3 shadow-sm transition-shadow focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+    <div
+      className={cn(
+        "relative rounded-2xl border border-input bg-background px-3 pb-2 pt-3 shadow-sm transition-shadow focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
+        isDragging && "border-primary bg-primary/5 ring-[3px] ring-primary/20 focus-within:border-primary focus-within:ring-primary/20",
+      )}
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {isDragging && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary bg-background/90 p-4 supports-backdrop-filter:backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-2 text-center text-primary">
+            <ImagePlus className="size-7" />
+            <span className="text-sm font-medium">松开鼠标添加图片</span>
+            <span className="text-xs text-muted-foreground">支持 PNG、JPEG、WebP、GIF</span>
+          </div>
+        </div>
+      )}
       {pendingImages.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-2">
           {pendingImages.map((image, index) => (
@@ -82,19 +169,10 @@ export function ChatComposer({
         value={input}
         onChange={(event) => onInputChange(event.target.value)}
         onPaste={(event) => {
-          const images = Array.from(event.clipboardData.files).filter((file) =>
-            ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)
-          );
+          const images = Array.from(event.clipboardData.files).filter((file) => SUPPORTED_IMAGE_TYPES.has(file.type));
           if (images.length === 0) return;
           event.preventDefault();
-          if (isRunning) {
-            toast.error("执行中仅支持文本插嘴");
-            return;
-          }
-          if (!canVision) {
-            toast.error("当前模型不支持图片输入");
-            return;
-          }
+          if (!ensureCanAddImages()) return;
           onFilesSelected(images);
         }}
         onKeyDown={(event) => {
@@ -112,7 +190,7 @@ export function ChatComposer({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
+          accept={SUPPORTED_IMAGE_ACCEPT}
           multiple
           className="hidden"
           onChange={(event) => { onFilesSelected(event.target.files); event.target.value = ""; }}
