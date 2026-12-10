@@ -15,6 +15,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ImagePreviewDialog } from "@/components/ui/image-preview-dialog";
+import type { ImagePreviewItem } from "@/components/ui/image-preview-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -154,6 +156,7 @@ export function ChatPage() {
   const [renameDraft, setRenameDraft] = useState("");
   const [stopping, setStopping] = useState(false);
   const [subagentView, setSubagentView] = useState<{ id: number; description?: string } | null>(null);
+  const [previewImage, setPreviewImage] = useState<ImagePreviewItem | null>(null);
   const [policies, setPolicies] = useState<GuardrailPolicyDTO[]>([]);
   const [pendingApprovals, setPendingApprovals] = useState<PendingApproval[]>([]);
   const [decidingApproval, setDecidingApproval] = useState(false);
@@ -1518,9 +1521,15 @@ export function ChatPage() {
                                 {batch.attachments && batch.attachments.length > 0 && (
                                   <div className="mb-2 flex flex-wrap gap-2">
                                     {batch.attachments.map((att) => (
-                                      <a key={att.name} href={att.url} target="_blank" rel="noreferrer">
+                                      <button
+                                        key={att.name}
+                                        type="button"
+                                        className="cursor-zoom-in"
+                                        aria-label={`预览图片 ${att.name}`}
+                                        onClick={() => setPreviewImage({ url: att.url, name: att.name })}
+                                      >
                                         <img src={att.url} alt={att.name} className="max-h-40 rounded" />
-                                      </a>
+                                      </button>
                                     ))}
                                   </div>
                                 )}
@@ -1813,6 +1822,8 @@ export function ChatPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ImagePreviewDialog image={previewImage} onClose={() => setPreviewImage(null)} />
 
       {subagentView && (
         <SubagentDrawer

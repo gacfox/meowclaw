@@ -1,5 +1,8 @@
+import { useState } from "react";
 import type { TraceDetail } from "@/types";
 import { BatchBubble } from "@/components/chat/ChatEventBubble";
+import { ImagePreviewDialog } from "@/components/ui/image-preview-dialog";
+import type { ImagePreviewItem } from "@/components/ui/image-preview-dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ArrowDown, ArrowUp, Database } from "lucide-react";
 import { LlmCallCard } from "./LlmCallCard";
@@ -13,8 +16,15 @@ interface TraceDetailSheetProps {
 }
 
 export function TraceDetailSheet({ detail, loading, onClose, onOpenConversation }: TraceDetailSheetProps) {
+  const [previewImage, setPreviewImage] = useState<ImagePreviewItem | null>(null);
+
+  const handleClose = () => {
+    setPreviewImage(null);
+    onClose();
+  };
+
   return (
-    <Sheet open={detail !== null || loading} onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Sheet open={detail !== null || loading} onOpenChange={(open) => { if (!open) handleClose(); }}>
       <SheetContent className="overflow-y-auto px-4 pb-4 data-[side=right]:sm:max-w-5xl">
         {loading && !detail ? (
           <div className="py-16 text-center text-muted-foreground">加载中...</div>
@@ -71,9 +81,15 @@ export function TraceDetailSheet({ detail, loading, onClose, onOpenConversation 
                   {detail.attachments && detail.attachments.length > 0 && (
                     <div className="mb-2 flex flex-wrap gap-2">
                       {detail.attachments.map((att) => (
-                        <a key={att.name} href={att.url} target="_blank" rel="noreferrer">
+                        <button
+                          key={att.name}
+                          type="button"
+                          className="cursor-zoom-in"
+                          aria-label={`预览图片 ${att.name}`}
+                          onClick={() => setPreviewImage({ url: att.url, name: att.name })}
+                        >
                           <img src={att.url} alt={att.name} className="max-h-32 rounded" />
-                        </a>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -98,6 +114,7 @@ export function TraceDetailSheet({ detail, loading, onClose, onOpenConversation 
             </div>
           </>
         )}
+        <ImagePreviewDialog image={previewImage} onClose={() => setPreviewImage(null)} />
       </SheetContent>
     </Sheet>
   );
