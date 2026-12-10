@@ -20,7 +20,7 @@ import type { ImagePreviewItem } from "@/components/ui/image-preview-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, SquarePen, Copy, Pencil, RefreshCw, ArrowUp, ArrowDown, Check, Clock, TriangleAlert, X, Square, ShieldAlert, MoreHorizontal, FolderPlus, MessagesSquare, Zap, Database } from "lucide-react";
+import { Plus, SquarePen, Copy, Pencil, RefreshCw, ArrowUp, ArrowDown, Check, Clock, TriangleAlert, X, Square, ShieldAlert, MoreHorizontal, Folder, FolderPlus, MessagesSquare, Zap, Database } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Alert, AlertTitle, AlertDescription, AlertAction } from "@/components/ui/alert";
@@ -1228,6 +1228,9 @@ export function ChatPage() {
   };
 
   const showHero = !loadingBatches && batches.length === 0 && !isCurrentConvoRunning && optimisticContent === null;
+  const draftProject = selectedConvoId == null && draftProjectId != null
+    ? projects.find((project) => project.id === draftProjectId) ?? null
+    : null;
   const liveContextUsage = selectedConvoId != null ? contextUsageMap[selectedConvoId] : undefined;
   const contextPromptTokens = liveContextUsage?.promptTokens ?? currentConvo?.contextPromptTokens ?? 0;
   const usageContextLength = liveContextUsage?.contextLength ?? currentConvo?.contextLength ?? currentLlm?.contextLength ?? 0;
@@ -1422,9 +1425,20 @@ export function ChatPage() {
         {selectedAgentId ? (
           showHero ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-10 p-4">
-              <div className="flex items-center gap-3">
-                <img src="/favicon.svg" alt="喵爪" className="size-10 rounded-full border bg-white p-1 shadow-sm" />
-                <span className="text-2xl font-medium tracking-tight">接下来有什么计划？</span>
+              <div className="flex max-w-full items-center gap-3">
+                {draftProject ? (
+                  <>
+                    <Folder className="size-9 shrink-0 text-muted-foreground" strokeWidth={1.5} />
+                    <span className="min-w-0 truncate text-2xl font-medium tracking-tight" title={draftProject.name}>
+                      {draftProject.name}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <img src="/favicon.svg" alt="喵爪" className="size-10 rounded-full border bg-white p-1 shadow-sm" />
+                    <span className="text-2xl font-medium tracking-tight">接下来有什么计划？</span>
+                  </>
+                )}
               </div>
               <div className="w-full max-w-3xl">{composer}</div>
             </div>
