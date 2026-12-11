@@ -21,6 +21,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ServiceStatusIndicator } from "./ServiceStatusIndicator";
 import { SystemResourceMonitor } from "./SystemResourceMonitor";
+import { PlatformMessageButton } from "./PlatformMessageButton";
 import { AboutDialog } from "./AboutDialog";
 
 const ROUTE_LABELS: Record<string, string> = {
@@ -38,6 +39,7 @@ const ROUTE_LABELS: Record<string, string> = {
   "/system-config": "系统配置",
   "/settings": "用户设置",
   "/history-sessions": "历史会话",
+  "/platform-message": "站内信",
 };
 
 export function AppHeader() {
@@ -45,7 +47,9 @@ export function AppHeader() {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
-  const breadcrumbLabel = ROUTE_LABELS[location.pathname] ?? "MeowClaw";
+  const breadcrumbLabel = /^\/platform-message\/[^/]+$/.test(location.pathname)
+    ? "站内信详情"
+    : ROUTE_LABELS[location.pathname] ?? "MeowClaw";
 
   const cycleTheme = () => {
     if (theme === "system") setTheme("light");
@@ -79,6 +83,7 @@ export function AppHeader() {
       </Breadcrumb>
       <div className="ml-auto flex items-center gap-1">
         <ServiceStatusIndicator />
+        <PlatformMessageButton />
         <SystemResourceMonitor />
         <Button variant="ghost" size="icon-sm" onClick={cycleTheme}>
           {themeIcon}

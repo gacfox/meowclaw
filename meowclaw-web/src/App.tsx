@@ -23,6 +23,8 @@ import { SystemConfigPage } from "@/pages/SystemConfigPage";
 import { WorkspacePage } from "@/pages/WorkspacePage";
 import { HistorySessionsPage } from "@/pages/HistorySessionsPage";
 import { MemoryPage } from "@/pages/MemoryPage";
+import { PlatformMessageListPage } from "@/pages/PlatformMessageListPage";
+import { PlatformMessageDetailPage } from "@/pages/PlatformMessageDetailPage";
 import { useEffect, useState } from "react";
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
@@ -132,6 +134,8 @@ function AppRoutes() {
         <Route path="system-config" element={<SystemConfigPage />} />
         <Route path="workspace" element={<WorkspacePage />} />
         <Route path="history-sessions" element={<HistorySessionsPage />} />
+        <Route path="platform-message" element={<PlatformMessageListPage />} />
+        <Route path="platform-message/:id" element={<PlatformMessageDetailPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -40,7 +40,7 @@ public class GuardrailPolicyService {
                       "action": "allow"
                     },
                     {
-                      "tools": ["memory_write", "memory_recall"],
+                      "tools": ["memory_write", "memory_recall", "send_platform_message"],
                       "action": "allow"
                     }
                   ]

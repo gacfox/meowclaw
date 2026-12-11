@@ -180,6 +180,22 @@ COMMENT ON TABLE mc_message IS '消息表';
 CREATE INDEX IF NOT EXISTS idx_mc_message_conversation_id ON mc_message (conversation_id);
 CREATE INDEX IF NOT EXISTS idx_mc_message_batch_id ON mc_message (batch_id);
 
+CREATE TABLE IF NOT EXISTS mc_platform_message
+(
+    id         BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    agent_id   BIGINT       NOT NULL COMMENT '发件智能体ID',
+    agent_name VARCHAR(255) NOT NULL COMMENT '发件智能体名称快照',
+    title      VARCHAR(200) NOT NULL COMMENT '站内信标题',
+    content    TEXT         NOT NULL COMMENT '站内信完整正文',
+    is_read    BOOLEAN      NOT NULL DEFAULT FALSE COMMENT '是否已读: TRUE 是, FALSE 否',
+    read_at    BIGINT COMMENT '首次阅读时间戳',
+    created_at BIGINT       NOT NULL COMMENT '创建时间戳',
+    PRIMARY KEY (id)
+);
+COMMENT ON TABLE mc_platform_message IS '单用户站内信表';
+CREATE INDEX IF NOT EXISTS idx_mc_platform_message_created_id ON mc_platform_message (created_at, id);
+CREATE INDEX IF NOT EXISTS idx_mc_platform_message_read_created_id ON mc_platform_message (is_read, created_at, id);
+
 CREATE TABLE IF NOT EXISTS mc_scheduled_task
 (
     id                 BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID',

@@ -13,3 +13,4 @@ export type * from "./skill";
 export type * from "./workspace";
 export type * from "./memory";
 export type * from "./observability";
+export type * from "./platform-message";

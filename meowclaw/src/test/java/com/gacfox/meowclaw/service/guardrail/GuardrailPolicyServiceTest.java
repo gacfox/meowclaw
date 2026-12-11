@@ -32,6 +32,11 @@ class GuardrailPolicyServiceTest {
         assertThat(captor.getAllValues())
                 .extracting(GuardrailPolicy::getConfigJson)
                 .allSatisfy(config -> policyEngine.validate(config));
+        GuardrailPolicy workspacePolicy = captor.getAllValues().stream()
+                .filter(policy -> GuardrailPolicyService.POLICY_WORKSPACE_RW.equals(policy.getName()))
+                .findFirst().orElseThrow();
+        assertThat(policyEngine.evaluate(workspacePolicy.getConfigJson(),
+                "send_platform_message", null, null).isAllow()).isTrue();
     }
 
     @Test

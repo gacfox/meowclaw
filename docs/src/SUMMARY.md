@@ -18,6 +18,7 @@
 - [长期记忆](memory.md)
 - [子智能体](subagents.md)
 - [定时任务](scheduled-tasks.md)
+- [站内信](platform-messages.md)
 
 # 模型与安全
 
