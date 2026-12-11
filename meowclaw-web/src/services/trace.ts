@@ -1,4 +1,4 @@
-import type { PageResult, TraceDetail, TraceItem, TraceRetentionPolicy } from "@/types";
+import type { LlmCallLogItem, PageResult, TraceDetail, TraceItem, TraceRetentionPolicy } from "@/types";
 import { request } from "./request";
 
 export interface TraceQuery {
@@ -26,6 +26,11 @@ export async function listTraces(query: TraceQuery): Promise<PageResult<TraceIte
 
 export async function getTraceDetail(batchId: number): Promise<TraceDetail> {
   const res = await request<TraceDetail>(`/api/trace/${batchId}`);
+  return res.data;
+}
+
+export async function getTraceLlmCallDetail(batchId: number, callId: number): Promise<LlmCallLogItem> {
+  const res = await request<LlmCallLogItem>(`/api/trace/${batchId}/llm-calls/${callId}`);
   return res.data;
 }
 

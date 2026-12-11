@@ -44,6 +44,6 @@ public class TraceDetailDTO {
     private Long completedAt;
     @Schema(description = "聊天事件列表")
     private List<ChatEventDTO> events;
-    @Schema(description = "语言模型调用日志列表")
-    private List<LlmCallLogDTO> llmCalls;
+    @Schema(description = "语言模型调用摘要列表，完整报文按调用单独查询")
+    private List<LlmCallLogSummaryDTO> llmCalls;
 }

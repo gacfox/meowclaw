@@ -53,22 +53,25 @@ export interface TraceItem {
   completedAt: number | null;
 }
 
-export interface LlmCallLogItem {
+export interface LlmCallLogSummary {
   id: number;
   purpose: string | null;
   model: string | null;
   status: string;
-  errorMessage: string | null;
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
   cachedTokens: number | null;
   durationMs: number | null;
+  createdAt: number;
+}
+
+export interface LlmCallLogItem extends LlmCallLogSummary {
+  errorMessage: string | null;
   requestMessages: string | null;
   responseContent: string | null;
   responseToolCalls: string | null;
   reasoningContent: string | null;
-  createdAt: number;
 }
 
 export interface TraceDetail {
@@ -87,7 +90,7 @@ export interface TraceDetail {
   createdAt: number;
   completedAt: number | null;
   events: ChatEventDTO[];
-  llmCalls: LlmCallLogItem[];
+  llmCalls: LlmCallLogSummary[];
 }
 
 export interface SystemResourceMetrics {

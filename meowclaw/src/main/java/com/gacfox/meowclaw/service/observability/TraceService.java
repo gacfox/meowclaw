@@ -3,6 +3,7 @@ package com.gacfox.meowclaw.service.observability;
 import com.gacfox.meowclaw.converter.ChatEventConverter;
 import com.gacfox.meowclaw.converter.LlmCallLogConverter;
 import com.gacfox.meowclaw.dto.common.Pagination;
+import com.gacfox.meowclaw.dto.observability.LlmCallLogDTO;
 import com.gacfox.meowclaw.dto.observability.TraceDetailDTO;
 import com.gacfox.meowclaw.dto.observability.TraceItemDTO;
 import com.gacfox.meowclaw.entity.Agent;
@@ -128,9 +129,15 @@ public class TraceService {
                 .completedAt(batch.getCompletedAt())
                 .events(chatEventRepository.findByBatchIdOrderByEventOrderAsc(batchId).stream()
                         .map(chatEventConverter::toDTO).toList())
-                .llmCalls(llmCallLogRepository.findByBatchIdOrderByCreatedAtAsc(batchId).stream()
-                        .map(llmCallLogConverter::toDTO).toList())
+                .llmCalls(llmCallLogRepository.findSummariesByBatchId(batchId))
                 .build();
+    }
+
+    @Transactional(readOnly = true)
+    public LlmCallLogDTO llmCallDetail(Long batchId, Long callId) {
+        return llmCallLogRepository.findByIdAndBatchId(callId, batchId)
+                .map(llmCallLogConverter::toDTO)
+                .orElseThrow(() -> new IllegalArgumentException("LLM 调用记录不存在"));
     }
 
     @Transactional

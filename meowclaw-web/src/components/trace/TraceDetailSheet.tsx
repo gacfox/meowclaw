@@ -104,7 +104,7 @@ export function TraceDetailSheet({ detail, loading, onClose, onOpenConversation 
                 <div className="mb-1 text-xs text-muted-foreground">LLM 调用（{detail.llmCalls.length}）</div>
                 <div className="flex flex-col gap-2">
                   {detail.llmCalls.map((call) => (
-                    <LlmCallCard key={call.id} call={call} />
+                    <LlmCallCard key={call.id} batchId={detail.batchId} call={call} />
                   ))}
                   {detail.llmCalls.length === 0 && (
                     <div className="py-4 text-center text-xs text-muted-foreground">无调用记录</div>

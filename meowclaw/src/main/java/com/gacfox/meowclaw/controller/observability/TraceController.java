@@ -58,6 +58,14 @@ public class TraceController {
         return ApiResult.success(traceService.detail(batchId));
     }
 
+    @Operation(summary = "按需查询单条 LLM 调用完整报文")
+    @GetMapping("/{batchId}/llm-calls/{callId}")
+    public ApiResult<LlmCallLogDTO> llmCallDetail(
+            @Parameter(description = "消息批次 ID") @PathVariable Long batchId,
+            @Parameter(description = "LLM 调用日志 ID") @PathVariable Long callId) {
+        return ApiResult.success(traceService.llmCallDetail(batchId, callId));
+    }
+
     @Operation(summary = "删除调用追踪")
     @DeleteMapping("/{batchId}")
     public ApiResult<Integer> delete(@Parameter(description = "消息批次 ID") @PathVariable Long batchId) {

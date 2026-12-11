@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gacfox.meowclaw.converter.ChatEventConverter;
 import com.gacfox.meowclaw.converter.LlmCallLogConverter;
 import com.gacfox.meowclaw.dto.common.Pagination;
+import com.gacfox.meowclaw.dto.observability.LlmCallLogDTO;
 import com.gacfox.meowclaw.dto.observability.TraceDetailDTO;
 import com.gacfox.meowclaw.dto.observability.TraceItemDTO;
 import com.gacfox.meowclaw.dto.observability.TraceRetentionPolicy;
@@ -102,6 +103,38 @@ class TraceManagementServiceTest {
 
         assertThat(result.getList().get(0).getCachedTokens()).isEqualTo(64L);
         assertThat(detail.getCachedTokens()).isEqualTo(64L);
+    }
+
+    @Test
+    void detailReturnsCallSummariesAndLoadsFullCallOnDemand() {
+        ChatEventBatch batch = batch("COMPLETED", System.currentTimeMillis());
+        LlmCallLog call = log(batch.getId(), "agent", batch.getCreatedAt());
+        call.setRequestMessages("[{\"content\":\"large request\"}]");
+        call.setResponseContent("large response");
+        call.setResponseToolCalls("[]");
+        call.setReasoningContent("reasoning");
+        call.setErrorMessage("error");
+        call.setDurationMs(123L);
+        llmCallLogRepository.save(call);
+        LlmCallLogConverter converter = mock(LlmCallLogConverter.class);
+        LlmCallLogDTO fullDetail = new LlmCallLogDTO();
+        when(converter.toDTO(call)).thenReturn(fullDetail);
+        ContextCompressionService compressionService = mock(ContextCompressionService.class);
+        when(compressionService.parseAttachments(null)).thenReturn(List.of());
+        TraceService service = new TraceService(batchRepository, chatEventRepository, llmCallLogRepository,
+                conversationRepository, agentRepository, mock(ChatEventConverter.class),
+                converter, compressionService, traceDeletionRegistry);
+
+        TraceDetailDTO detail = service.detail(batch.getId());
+
+        assertThat(detail.getLlmCalls()).hasSize(1);
+        assertThat(detail.getLlmCalls().get(0).getId()).isEqualTo(call.getId());
+        assertThat(detail.getLlmCalls().get(0).getModel()).isEqualTo("test-model");
+        assertThat(detail.getLlmCalls().get(0).getDurationMs()).isEqualTo(123L);
+        assertThat(service.llmCallDetail(batch.getId(), call.getId())).isSameAs(fullDetail);
+        assertThatThrownBy(() -> service.llmCallDetail(batch.getId() + 1, call.getId()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("LLM 调用记录不存在");
     }
 
     @Test
