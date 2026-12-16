@@ -50,7 +50,9 @@ public class GrepTool {
     }
 
     private void searchFile(Path file, Pattern pattern, boolean showLineNumbers, List<String> results) {
-        if (results.size() >= MAX_MATCHES) return;
+        if (results.size() >= MAX_MATCHES) {
+            return;
+        }
         try {
             List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
             for (int i = 0; i < lines.size() && results.size() < MAX_MATCHES; i++) {

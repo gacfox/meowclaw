@@ -66,7 +66,8 @@ public class GlobalExceptionHandler {
             return null;
         }
         String contentType = response.getContentType();
-        if (response.isCommitted() || (contentType != null && !contentType.toLowerCase().contains("json"))) {
+        boolean nonJsonResponse = contentType != null && !contentType.toLowerCase().contains("json");
+        if (response.isCommitted() || nonJsonResponse) {
             log.warn("当前响应无法追加 JSON 错误（Content-Type: {}）", contentType, e);
             return null;
         }

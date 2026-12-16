@@ -1,9 +1,9 @@
 package com.gacfox.meowclaw.controller.a2a;
 
+import com.gacfox.meowclaw.service.a2a.A2AConstants;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.gacfox.meowclaw.service.a2a.A2AConstants;
 import io.a2aspring.web.JsonRpcRequestDispatcher;
 import io.a2aspring.web.ServerCallContextFactory;
 import jakarta.servlet.http.HttpServletRequest;
@@ -134,7 +134,9 @@ public class A2AJsonRpcController {
     }
 
     private boolean supportedContentType(String contentType) {
-        if (contentType == null) return false;
+        if (contentType == null) {
+            return false;
+        }
         try {
             MediaType mediaType = MediaType.parseMediaType(contentType);
             return "application".equalsIgnoreCase(mediaType.getType())
@@ -146,16 +148,17 @@ public class A2AJsonRpcController {
     }
 
     private void validateEnvelope(JsonObject root) {
+        boolean invalidId = root.has("id") && !root.get("id").isJsonNull()
+                && (!root.get("id").isJsonPrimitive()
+                || (!root.getAsJsonPrimitive("id").isString()
+                && !root.getAsJsonPrimitive("id").isNumber()));
         if (!root.has("jsonrpc") || !root.get("jsonrpc").isJsonPrimitive()
                 || !root.getAsJsonPrimitive("jsonrpc").isString()
                 || !"2.0".equals(root.get("jsonrpc").getAsString())
                 || !root.has("method") || !root.get("method").isJsonPrimitive()
                 || !root.getAsJsonPrimitive("method").isString()
                 || root.get("method").getAsString().isBlank()
-                || (root.has("id") && !root.get("id").isJsonNull()
-                && (!root.get("id").isJsonPrimitive()
-                || (!root.getAsJsonPrimitive("id").isString()
-                && !root.getAsJsonPrimitive("id").isNumber())))) {
+                || invalidId) {
             throw new IllegalArgumentException("Invalid JSON-RPC envelope");
         }
     }

@@ -10,18 +10,8 @@ import org.a2aproject.sdk.jsonrpc.common.wrappers.ListTasksResult;
 import org.a2aproject.sdk.server.ServerCallContext;
 import org.a2aproject.sdk.server.auth.TaskAuthorizationProvider;
 import org.a2aproject.sdk.server.auth.TaskOperation;
-import org.a2aproject.sdk.server.tasks.TaskPersistenceException;
-import org.a2aproject.sdk.server.tasks.TaskSerializationException;
-import org.a2aproject.sdk.server.tasks.TaskStateProvider;
-import org.a2aproject.sdk.server.tasks.TaskStore;
-import org.a2aproject.sdk.server.tasks.TaskStoreException;
-import org.a2aproject.sdk.spec.Artifact;
-import org.a2aproject.sdk.spec.ListTasksParams;
-import org.a2aproject.sdk.spec.Message;
-import org.a2aproject.sdk.spec.Task;
-import org.a2aproject.sdk.spec.TaskState;
-import org.a2aproject.sdk.spec.TaskStatus;
-import org.a2aproject.sdk.spec.TextPart;
+import org.a2aproject.sdk.server.tasks.*;
+import org.a2aproject.sdk.spec.*;
 import org.a2aproject.sdk.spec.util.PageToken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -136,7 +126,7 @@ public class SpringDataA2ATaskStore implements TaskStore, TaskStateProvider {
     }
 
     private ListTasksResult listWithAuthorization(ListTasksParams params, ServerCallContext context,
-                                                   TaskAuthorizationProvider provider) {
+                                                  TaskAuthorizationProvider provider) {
         if (provider != null && !provider.checkRead(context, "", TaskOperation.LIST_TASKS)) {
             return new ListTasksResult(List.of(), 0, 0, null);
         }

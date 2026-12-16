@@ -81,7 +81,9 @@ public class ProjectService {
         Project project = projectRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("项目不存在"));
         if (name != null) {
-            if (name.isBlank()) throw new IllegalArgumentException("项目名不能为空");
+            if (name.isBlank()) {
+                throw new IllegalArgumentException("项目名不能为空");
+            }
             if (!project.getName().equals(name.trim())
                     && projectRepository.existsByAgentIdAndName(project.getAgentId(), name.trim())) {
                 throw new IllegalArgumentException("项目名已存在: " + name);

@@ -7,10 +7,7 @@ import com.gacfox.meowclaw.entity.ChatEventBatch;
 import com.gacfox.meowclaw.entity.ContextRecap;
 import com.gacfox.meowclaw.entity.Llm;
 import com.gacfox.meowclaw.entity.Message;
-import com.gacfox.meowclaw.interceptor.llm.LlmCallRecordInterceptor;
-import com.gacfox.meowclaw.interceptor.llm.LlmLoggingInterceptor;
-import com.gacfox.meowclaw.interceptor.llm.TokenUsageAccumulator;
-import com.gacfox.meowclaw.interceptor.llm.TokenUsageContext;
+import com.gacfox.meowclaw.interceptor.llm.*;
 import com.gacfox.meowclaw.repository.ChatEventBatchRepository;
 import com.gacfox.meowclaw.repository.ContextRecapRepository;
 import com.gacfox.meowclaw.repository.MessageRepository;
@@ -21,7 +18,6 @@ import com.gacfox.meowclaw.util.CapabilityUtil;
 import com.gacfox.meowclaw.util.JsonUtil;
 import com.gacfox.proarc.agentic.client.LlmClient;
 import com.gacfox.proarc.agentic.client.OpenAiLlmClient;
-import com.gacfox.meowclaw.interceptor.llm.ConfigurableRetryInterceptor;
 import com.gacfox.proarc.agentic.model.ChatRequest;
 import com.gacfox.proarc.agentic.model.openai.ModelInfo;
 import com.gacfox.proarc.agentic.model.openai.ModelResponse;
@@ -95,7 +91,9 @@ public class ContextCompressionService {
         List<com.gacfox.proarc.agentic.model.openai.Message> result = new ArrayList<>();
         for (int i = 0; i < batches.size(); i++) {
             ChatEventBatch batch = batches.get(i);
-            if (skipped.contains(batch.getId())) continue;
+            if (skipped.contains(batch.getId())) {
+                continue;
+            }
             int age = batches.size() - i;
             List<ChatAttachmentDTO> attachments = parseAttachments(batch.getAttachments());
             PromptContextDTO promptContext = jsonUtil.load(
@@ -115,7 +113,9 @@ public class ContextCompressionService {
             result.add(com.gacfox.proarc.agentic.model.openai.Message.builder()
                     .role(com.gacfox.proarc.agentic.model.openai.Message.ROLE_USER).content(userMessageContent).build());
             for (Message message : messagesByBatch.getOrDefault(batch.getId(), List.of())) {
-                if (age >= 15 && shouldFoldToolMessage(message)) continue;
+                if (age >= 15 && shouldFoldToolMessage(message)) {
+                    continue;
+                }
                 boolean oldToolResult = age >= 5 && "tool".equals(message.getRole());
                 String content = oldToolResult
                         ? truncateContent(imageToolResult.toHistoricalText(message.getContent()))
@@ -177,7 +177,9 @@ public class ContextCompressionService {
         List<ContextRecap> recaps = recapRepository.findByConversationIdOrderByCreatedAtAsc(conversationId);
         Set<Long> skipped = proactivelyCompressedBatchIds(recaps, batches);
         List<ChatEventBatch> candidates = batches.stream().filter(b -> !skipped.contains(b.getId())).toList();
-        if (candidates.size() < 2) return false;
+        if (candidates.size() < 2) {
+            return false;
+        }
         Integer contextLength = llm.getContextLength();
         Integer maxTokens = llm.getMaxTokens();
         long budget = contextLength == null ? 0 : contextLength - (maxTokens == null ? 0 : maxTokens);
@@ -190,10 +192,14 @@ public class ContextCompressionService {
             selected.add(candidate);
             String text = batchText(candidate, messagesByBatch);
             released += Math.max(1, (text.length() + 3L) / 4L);
-            if (released >= requiredRelease) break;
+            if (released >= requiredRelease) {
+                break;
+            }
         }
         StringBuilder source = new StringBuilder();
-        for (ChatEventBatch batch : selected) source.append(batchText(batch, messagesByBatch)).append("\n\n");
+        for (ChatEventBatch batch : selected) {
+            source.append(batchText(batch, messagesByBatch)).append("\n\n");
+        }
         String recapContent = summarize(source.toString(), buildCompressionLlmClient(llm, conversationId, null));
         ChatEventBatch first = selected.get(0);
         ChatEventBatch last = selected.get(selected.size() - 1);
@@ -247,7 +253,9 @@ public class ContextCompressionService {
                                 .role(com.gacfox.proarc.agentic.model.openai.Message.ROLE_USER).content(prompt).build()))
                 .temperature(0.1).enableThinking(false).maxTokens(llmClient.getModelInfo().getMaxTokens()).build());
         String content = response.extractBlockingContent();
-        if (content == null || content.isBlank()) throw new IllegalStateException("上下文摘要为空");
+        if (content == null || content.isBlank()) {
+            throw new IllegalStateException("上下文摘要为空");
+        }
         return content;
     }
 
@@ -310,10 +318,11 @@ public class ContextCompressionService {
     }
 
     private Map<Long, List<Message>> messagesByBatch(Long conversationId) {
-        Map<Long, List<Message>> result = new HashMap<>();
+        Map<Long, List<Message>> result = new HashMap<>(64);
         for (Message message : messageRepository.findByConversationIdOrderByCreatedAtAscIdAsc(conversationId)) {
-            if (message.getBatchId() != null)
+            if (message.getBatchId() != null) {
                 result.computeIfAbsent(message.getBatchId(), ignored -> new ArrayList<>()).add(message);
+            }
         }
         return result;
     }
@@ -336,14 +345,22 @@ public class ContextCompressionService {
 
     private Set<Long> proactivelyCompressedBatchIds(List<ContextRecap> recaps, List<ChatEventBatch> batches) {
         Set<Long> ids = new HashSet<>();
-        Map<Long, Integer> positions = new HashMap<>();
-        for (int i = 0; i < batches.size(); i++) positions.put(batches.get(i).getId(), i);
+        Map<Long, Integer> positions = new HashMap<>((int) (batches.size() / 0.75f) + 1);
+        for (int i = 0; i < batches.size(); i++) {
+            positions.put(batches.get(i).getId(), i);
+        }
         for (ContextRecap recap : recaps) {
-            if (!"PROACTIVE".equals(recap.getType())) continue;
+            if (!"PROACTIVE".equals(recap.getType())) {
+                continue;
+            }
             Integer from = positions.get(recap.getFromBatchId());
             Integer to = positions.get(recap.getToBatchId());
-            if (from == null || to == null) continue;
-            for (int i = from; i <= to; i++) ids.add(batches.get(i).getId());
+            if (from == null || to == null) {
+                continue;
+            }
+            for (int i = from; i <= to; i++) {
+                ids.add(batches.get(i).getId());
+            }
         }
         return ids;
     }
@@ -356,13 +373,17 @@ public class ContextCompressionService {
     }
 
     private String truncateContent(String value) {
-        if (value == null || value.codePointCount(0, value.length()) <= 100) return value;
+        if (value == null || value.codePointCount(0, value.length()) <= 100) {
+            return value;
+        }
         int end = value.offsetByCodePoints(0, 100);
         return value.substring(0, end) + TRUNCATED;
     }
 
     public List<ChatAttachmentDTO> parseAttachments(String json) {
-        if (json == null || json.isBlank()) return List.of();
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
         try {
             return jsonUtil.load(json, new TypeReference<>() {
             });

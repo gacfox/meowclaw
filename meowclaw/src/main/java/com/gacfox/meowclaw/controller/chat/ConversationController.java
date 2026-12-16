@@ -135,7 +135,7 @@ public class ConversationController {
     @Operation(summary = "向运行中的会话提交文本插嘴")
     @PostMapping("/{id}/interjections")
     public ApiResult<InterjectionResponse> interject(@Parameter(description = "会话 ID") @PathVariable Long id,
-                                                      @RequestBody InterjectionRequest req) {
+                                                     @RequestBody InterjectionRequest req) {
         String interjectionId = chatService.interject(id, req.getContent());
         return interjectionId != null
                 ? ApiResult.success(new InterjectionResponse(interjectionId))

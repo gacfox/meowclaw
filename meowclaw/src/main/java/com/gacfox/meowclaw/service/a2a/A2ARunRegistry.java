@@ -61,7 +61,9 @@ public class A2ARunRegistry {
             terminalOrder.add(taskId);
             while (terminalTasks.size() > TERMINAL_HISTORY_LIMIT) {
                 String oldest = terminalOrder.poll();
-                if (oldest != null) terminalTasks.remove(oldest);
+                if (oldest != null) {
+                    terminalTasks.remove(oldest);
+                }
             }
         }
     }

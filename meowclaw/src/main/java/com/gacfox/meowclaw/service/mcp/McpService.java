@@ -228,7 +228,9 @@ public class McpService {
     public List<McpToolDTO> listEnabledTools() {
         List<McpToolDTO> result = new ArrayList<>();
         for (McpServiceConfig entity : mcpServiceRepository.findByEnabledTrue()) {
-            if (!"CONNECTED".equals(entity.getStatus())) continue;
+            if (!"CONNECTED".equals(entity.getStatus())) {
+                continue;
+            }
             for (McpToolInfo info : parseToolsCache(entity.getToolsCache())) {
                 result.add(new McpToolDTO(entity.getName() + TOOL_NAME_SEPARATOR + info.getName(),
                         entity.getName(), info.getDescription()));
@@ -246,7 +248,9 @@ public class McpService {
             throw new IllegalStateException("MCP连接失败: " + e.getMessage());
         }
         McpSyncClient existing = activeClients.put(entity.getId(), conn.client());
-        if (existing != null) safeClose(existing);
+        if (existing != null) {
+            safeClose(existing);
+        }
         registerTools(entity, conn.client(), conn.tools());
         entity.setEnabled(true);
         entity.setStatus("CONNECTED");
@@ -260,7 +264,9 @@ public class McpService {
     private void doDisable(McpServiceConfig entity) {
         unregisterTools(entity.getName());
         McpSyncClient client = activeClients.remove(entity.getId());
-        if (client != null) safeClose(client);
+        if (client != null) {
+            safeClose(client);
+        }
         entity.setEnabled(false);
         entity.setStatus("DISCONNECTED");
         entity.setUpdatedAt(System.currentTimeMillis());
@@ -577,13 +583,16 @@ public class McpService {
         if ("STDIO".equals(protocol) && !config.contains("\"command\"")) {
             throw new IllegalArgumentException("STDIO 协议配置必须包含 command 字段");
         }
-        if (("STREAMABLE_HTTP".equals(protocol) || "SSE".equals(protocol)) && !config.contains("\"url\"")) {
+        boolean httpProtocol = "STREAMABLE_HTTP".equals(protocol) || "SSE".equals(protocol);
+        if (httpProtocol && !config.contains("\"url\"")) {
             throw new IllegalArgumentException(protocol + " 协议配置必须包含 url 字段");
         }
     }
 
     private String truncate(String value, int max) {
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         return value.length() > max ? value.substring(0, max) : value;
     }
 }

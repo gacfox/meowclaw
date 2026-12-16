@@ -124,7 +124,9 @@ public class UserService {
     }
 
     private void deleteAvatarFile(String avatarUrl) {
-        if (avatarUrl == null || avatarUrl.isBlank()) return;
+        if (avatarUrl == null || avatarUrl.isBlank()) {
+            return;
+        }
         try {
             Path file = Paths.get(dataDir, avatarUrl).toAbsolutePath();
             Files.deleteIfExists(file);

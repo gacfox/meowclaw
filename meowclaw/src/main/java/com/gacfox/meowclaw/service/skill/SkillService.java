@@ -135,7 +135,7 @@ public class SkillService {
         try (ZipInputStream zis = new ZipInputStream(file.getInputStream())) {
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
-                if (entry.getName().equals(SKILL_MD_ENTRY)) {
+                if (SKILL_MD_ENTRY.equals(entry.getName())) {
                     return new String(zis.readAllBytes(), StandardCharsets.UTF_8);
                 }
                 zis.closeEntry();

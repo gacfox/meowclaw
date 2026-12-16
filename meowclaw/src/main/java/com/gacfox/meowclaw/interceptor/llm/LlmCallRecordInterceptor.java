@@ -71,7 +71,9 @@ public class LlmCallRecordInterceptor implements LlmInterceptor {
                         String status, String errorMessage) {
         Usage usage = response != null ? response.getUsage() : null;
         if (usage != null) {
-            if (usage.getPromptTokens() != null) accumulator.addInput(usage.getPromptTokens());
+            if (usage.getPromptTokens() != null) {
+                accumulator.addInput(usage.getPromptTokens());
+            }
             if (usage.getCompletionTokens() != null) {
                 accumulator.addOutput(usage.getCompletionTokens());
                 if ("SUCCESS".equals(status)) {

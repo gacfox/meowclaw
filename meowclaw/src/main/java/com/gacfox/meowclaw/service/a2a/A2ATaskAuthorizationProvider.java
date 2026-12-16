@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class A2ATaskAuthorizationProvider implements TaskAuthorizationProvider {
     private static final Logger log = LoggerFactory.getLogger(A2ATaskAuthorizationProvider.class);
+
     @Override
     public boolean checkRead(ServerCallContext context, String taskId, TaskOperation operation) {
         return allowed(context);
@@ -37,7 +38,9 @@ public class A2ATaskAuthorizationProvider implements TaskAuthorizationProvider {
     }
 
     private boolean allowed(ServerCallContext context) {
-        if (context == null) return false;
+        if (context == null) {
+            return false;
+        }
         User user = context.getUser();
         // 认证已在 AuthInterceptor 完成，这里只回答"当前调用者是否可信"。
         // 单一全局 API Key 不对应具体用户，因此不存在任务归属隔离。

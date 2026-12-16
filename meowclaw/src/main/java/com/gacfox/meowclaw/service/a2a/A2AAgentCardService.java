@@ -2,13 +2,7 @@ package com.gacfox.meowclaw.service.a2a;
 
 import com.gacfox.meowclaw.entity.Agent;
 import com.gacfox.meowclaw.repository.AgentRepository;
-import org.a2aproject.sdk.spec.APIKeySecurityScheme;
-import org.a2aproject.sdk.spec.AgentCapabilities;
-import org.a2aproject.sdk.spec.AgentCard;
-import org.a2aproject.sdk.spec.AgentInterface;
-import org.a2aproject.sdk.spec.AgentSkill;
-import org.a2aproject.sdk.spec.SecurityRequirement;
-import org.a2aproject.sdk.spec.TransportProtocol;
+import org.a2aproject.sdk.spec.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

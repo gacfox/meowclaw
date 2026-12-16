@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="MeowClaw P4C Ruleset"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+    <description>MeowClaw Java coding guidelines based on P4C-PMD (excluding p4c-comment and p4c-orm)</description>
+
+    <rule ref="rulesets/java/p4c-concurrent.xml"/>
+    <rule ref="rulesets/java/p4c-constant.xml"/>
+    <rule ref="rulesets/java/p4c-exception.xml">
+        <!-- Spring 默认对 RuntimeException/Error 回滚，业务依赖该语义，不强制所有 @Transactional 显式声明 rollbackFor -->
+        <exclude name="TransactionMustHaveRollbackRule"/>
+    </rule>
+    <rule ref="rulesets/java/p4c-flowcontrol.xml"/>
+    <rule ref="rulesets/java/p4c-naming.xml"/>
+    <rule ref="rulesets/java/p4c-oop.xml"/>
+    <rule ref="rulesets/java/p4c-other.xml"/>
+    <rule ref="rulesets/java/p4c-set.xml"/>
+</ruleset>

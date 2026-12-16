@@ -1,12 +1,6 @@
 package com.gacfox.meowclaw.service.chat;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Queue;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * 单次 Agent 运行的插嘴队列。所有状态变化均以当前实例为锁，取消与取出操作具有明确先后顺序

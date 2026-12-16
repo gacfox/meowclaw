@@ -99,14 +99,22 @@ public class ScheduledTaskService {
         ScheduledTask task = scheduledTaskRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("定时任务不存在"));
 
-        if (req.getName() != null) task.setName(req.getName());
-        if (req.getAgentId() != null) task.setAgentId(req.getAgentId());
-        if (req.getUserPrompt() != null) task.setUserPrompt(req.getUserPrompt());
+        if (req.getName() != null) {
+            task.setName(req.getName());
+        }
+        if (req.getAgentId() != null) {
+            task.setAgentId(req.getAgentId());
+        }
+        if (req.getUserPrompt() != null) {
+            task.setUserPrompt(req.getUserPrompt());
+        }
         if (req.getCronExpression() != null) {
             validateCron(req.getCronExpression());
             task.setCronExpression(req.getCronExpression());
         }
-        if (req.getCreateNewSession() != null) task.setCreateNewSession(req.getCreateNewSession());
+        if (req.getCreateNewSession() != null) {
+            task.setCreateNewSession(req.getCreateNewSession());
+        }
         task.setUpdatedAt(System.currentTimeMillis());
 
         task = scheduledTaskRepository.save(task);

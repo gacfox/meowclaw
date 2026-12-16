@@ -1,11 +1,11 @@
 package com.gacfox.meowclaw.service.chat;
 
-import com.gacfox.meowclaw.dto.chat.PromptContextDTO;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gacfox.meowclaw.dto.chat.ChatAttachmentDTO;
 import com.gacfox.meowclaw.dto.chat.ChatEventDTO;
+import com.gacfox.meowclaw.dto.chat.PromptContextDTO;
 import com.gacfox.meowclaw.dto.memory.MemoryNodeDTO;
 import com.gacfox.meowclaw.entity.Agent;
 import com.gacfox.meowclaw.entity.ChatEventBatch;
@@ -29,7 +29,6 @@ import com.gacfox.proarc.agentic.agent.ReActAgentExecutor;
 import com.gacfox.proarc.agentic.agent.ToolInvocation;
 import com.gacfox.proarc.agentic.client.LlmClient;
 import com.gacfox.proarc.agentic.client.OpenAiLlmClient;
-import com.gacfox.meowclaw.interceptor.llm.ConfigurableRetryInterceptor;
 import com.gacfox.proarc.agentic.model.ChatRequest;
 import com.gacfox.proarc.agentic.model.openai.Message;
 import com.gacfox.proarc.agentic.model.openai.ModelInfo;
@@ -318,7 +317,8 @@ public class ChatService {
      */
     public boolean stop(Long conversationId, String expectedRunId) {
         ActiveRun run = activeRuns.get(conversationId);
-        if (run == null || (expectedRunId != null && !expectedRunId.equals(run.runId))) {
+        boolean mismatchedRun = expectedRunId != null && !expectedRunId.equals(run.runId);
+        if (run == null || mismatchedRun) {
             return false;
         }
         closeInterjections(run);
@@ -515,7 +515,8 @@ public class ChatService {
         Long batchId = null;
         try {
             boolean hasImages = images != null && !images.isEmpty();
-            if ((userContent == null || userContent.isBlank()) && !hasImages) {
+            boolean blankContent = userContent == null || userContent.isBlank();
+            if (blankContent && !hasImages) {
                 throw new IllegalArgumentException("消息内容不能为空");
             }
             Conversation conv = conversationService.getById(conversationId);
@@ -673,7 +674,7 @@ public class ChatService {
                                            List<ChatAttachmentDTO> attachments, List<String> toolNames,
                                            LlmClient llmClient, String reasoningEffort) {
         String workspaceFolder = agent.getWorkspaceFolder();
-        Map<String, Object> variables = new HashMap<>();
+        Map<String, Object> variables = new HashMap<>(16);
         if (workspaceFolder != null && !workspaceFolder.isBlank()) {
             variables.put("workspacePath", workspaceFolder);
         }
@@ -837,7 +838,9 @@ public class ChatService {
                         contextStatus = "NORMAL";
                     } else {
                         int available = contextLength - maxTokens;
-                        if (available <= 0) available = contextLength;
+                        if (available <= 0) {
+                            available = contextLength;
+                        }
                         double ratio = (double) promptTokens / available;
                         if (ratio >= 0.93) {
                             contextStatus = "VERY_LOW";
@@ -967,7 +970,9 @@ public class ChatService {
     }
 
     private static List<String> parseJsonArray(String json, JsonUtil jsonUtil) {
-        if (json == null || json.isBlank()) return Collections.emptyList();
+        if (json == null || json.isBlank()) {
+            return Collections.emptyList();
+        }
         try {
             return jsonUtil.load(json, new TypeReference<>() {
             });

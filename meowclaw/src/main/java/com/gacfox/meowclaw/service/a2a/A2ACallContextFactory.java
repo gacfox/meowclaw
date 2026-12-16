@@ -9,11 +9,7 @@ import org.a2aproject.sdk.server.auth.User;
 import org.a2aproject.sdk.spec.TransportProtocol;
 import org.springframework.stereotype.Component;
 
-import java.util.Collections;
-import java.util.Enumeration;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 @Component
 public class A2ACallContextFactory implements ServerCallContextFactory {
@@ -34,7 +30,9 @@ public class A2ACallContextFactory implements ServerCallContextFactory {
 
     private Map<String, String> safeHeaders(HttpServletRequest request) {
         Enumeration<String> names = request.getHeaderNames();
-        if (names == null) return Map.of();
+        if (names == null) {
+            return Map.of();
+        }
         Map<String, String> headers = new LinkedHashMap<>();
         Collections.list(names).forEach(name -> {
             if (!A2AConstants.API_KEY_HEADER.equalsIgnoreCase(name)

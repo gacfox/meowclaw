@@ -175,7 +175,9 @@ public class A2AConfigService {
     }
 
     private Long parseLong(String value) {
-        if (value == null || value.isBlank()) return null;
+        if (value == null || value.isBlank()) {
+            return null;
+        }
         try {
             return Long.parseLong(value);
         } catch (NumberFormatException e) {

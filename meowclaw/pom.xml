@@ -22,6 +22,9 @@
         <proarc.version>1.1-SNAPSHOT</proarc.version>
         <a2a.version>1.5.1.Final</a2a.version>
         <a2a.spring.version>0.2.0</a2a.spring.version>
+        <maven-pmd-plugin.version>3.28.0</maven-pmd-plugin.version>
+        <p4c-pmd.version>0.1.0</p4c-pmd.version>
+        <pmd.version>7.30.0</pmd.version>
     </properties>
 
     <dependencyManagement>
@@ -252,6 +255,36 @@
                         </exclude>
                     </excludes>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-pmd-plugin</artifactId>
+                <version>${maven-pmd-plugin.version}</version>
+                <configuration>
+                    <targetJdk>21</targetJdk>
+                    <printFailingErrors>true</printFailingErrors>
+                    <failOnViolation>false</failOnViolation>
+                    <rulesets>
+                        <ruleset>${project.basedir}/config/pmd/p4c-meowclaw.xml</ruleset>
+                    </rulesets>
+                </configuration>
+                <dependencies>
+                    <dependency>
+                        <groupId>com.gacfox.p4c</groupId>
+                        <artifactId>p4c-pmd</artifactId>
+                        <version>${p4c-pmd.version}</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>net.sourceforge.pmd</groupId>
+                        <artifactId>pmd-core</artifactId>
+                        <version>${pmd.version}</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>net.sourceforge.pmd</groupId>
+                        <artifactId>pmd-java</artifactId>
+                        <version>${pmd.version}</version>
+                    </dependency>
+                </dependencies>
             </plugin>
         </plugins>
     </build>

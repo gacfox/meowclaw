@@ -127,7 +127,7 @@ public class TokenUsageService {
             return List.of();
         }
         ZoneId zone = ZoneId.systemDefault();
-        Map<LocalDate, Integer> dateIndex = new HashMap<>();
+        Map<LocalDate, Integer> dateIndex = new HashMap<>((int) (dates.size() / 0.75f) + 1);
         for (int i = 0; i < dates.size(); i++) {
             dateIndex.put(LocalDate.parse(dates.get(i)), i);
         }

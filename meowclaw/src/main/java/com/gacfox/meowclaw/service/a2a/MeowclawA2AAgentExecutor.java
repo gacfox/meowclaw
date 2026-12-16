@@ -8,14 +8,7 @@ import org.a2aproject.sdk.server.agentexecution.AgentExecutor;
 import org.a2aproject.sdk.server.agentexecution.RequestContext;
 import org.a2aproject.sdk.server.tasks.AgentEmitter;
 import org.a2aproject.sdk.server.tasks.TaskStore;
-import org.a2aproject.sdk.spec.A2AError;
-import org.a2aproject.sdk.spec.ContentTypeNotSupportedError;
-import org.a2aproject.sdk.spec.InvalidParamsError;
-import org.a2aproject.sdk.spec.Message;
-import org.a2aproject.sdk.spec.Part;
-import org.a2aproject.sdk.spec.TaskNotCancelableError;
-import org.a2aproject.sdk.spec.TaskState;
-import org.a2aproject.sdk.spec.TextPart;
+import org.a2aproject.sdk.spec.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,7 +64,9 @@ public class MeowclawA2AAgentExecutor implements AgentExecutor {
                 chatService.stop(conversationId, chatRun.runId());
             }
             for (ChatEventDTO event : chatRun.events().toIterable()) {
-                if (terminal) continue;
+                if (terminal) {
+                    continue;
+                }
                 terminal = handleEvent(event, emitter, artifacts, context.getTaskId());
             }
             if (!terminal && runRegistry.terminalState(context.getTaskId()) == TaskState.TASK_STATE_CANCELED) {
@@ -130,7 +125,9 @@ public class MeowclawA2AAgentExecutor implements AgentExecutor {
 
     private boolean handleEvent(ChatEventDTO event, AgentEmitter emitter, ResponseArtifacts artifacts, String taskId) {
         String type = event.getType();
-        if (type == null) return false;
+        if (type == null) {
+            return false;
+        }
         return switch (type) {
             case "content_delta" -> {
                 artifacts.append(event.getContent());
@@ -205,8 +202,12 @@ public class MeowclawA2AAgentExecutor implements AgentExecutor {
             throw new InvalidParamsError("缺少智能体路由信息");
         }
         Object value = context.getCallContext().getState().get(A2AConstants.AGENT_ID_ATTRIBUTE);
-        if (value instanceof Long id) return id;
-        if (value instanceof Number number) return number.longValue();
+        if (value instanceof Long id) {
+            return id;
+        }
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
         throw new InvalidParamsError("缺少智能体路由信息");
     }
 
@@ -225,7 +226,9 @@ public class MeowclawA2AAgentExecutor implements AgentExecutor {
     }
 
     private boolean supportedTextMediaType(String mediaType) {
-        if (mediaType == null || "text".equalsIgnoreCase(mediaType)) return true;
+        if (mediaType == null || "text".equalsIgnoreCase(mediaType)) {
+            return true;
+        }
         try {
             org.springframework.http.MediaType parsed = org.springframework.http.MediaType.parseMediaType(mediaType);
             return "text".equalsIgnoreCase(parsed.getType())
@@ -256,7 +259,9 @@ public class MeowclawA2AAgentExecutor implements AgentExecutor {
         }
 
         private void append(String delta) {
-            if (delta == null || delta.isEmpty()) return;
+            if (delta == null || delta.isEmpty()) {
+                return;
+            }
             if (pendingDelta != null) {
                 emit(pendingDelta, false);
             }

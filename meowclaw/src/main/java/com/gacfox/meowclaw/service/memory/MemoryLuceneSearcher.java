@@ -45,9 +45,13 @@ public class MemoryLuceneSearcher {
                 "description", "description_vector", "memory_node_id", agentId, queryText, queryVector, relationTopK, null);
         Set<Long> nodeIds = new LinkedHashSet<>();
         for (Long nodeId : relationHits) {
-            if (nodeId == null) continue;
+            if (nodeId == null) {
+                continue;
+            }
             nodeIds.add(nodeId);
-            if (nodeIds.size() >= maxNodeIds) break;
+            if (nodeIds.size() >= maxNodeIds) {
+                break;
+            }
         }
         return new ArrayList<>(nodeIds);
     }
@@ -61,9 +65,13 @@ public class MemoryLuceneSearcher {
                 "description", "description_vector", "entity_id", agentId, queryText, queryVector, relationTopK, null);
         Set<Long> entityIds = new LinkedHashSet<>();
         for (Long entityId : relationHits) {
-            if (entityId == null) continue;
+            if (entityId == null) {
+                continue;
+            }
             entityIds.add(entityId);
-            if (entityIds.size() >= maxEntityIds) break;
+            if (entityIds.size() >= maxEntityIds) {
+                break;
+            }
         }
         return new ArrayList<>(entityIds);
     }

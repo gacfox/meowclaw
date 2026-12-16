@@ -1,10 +1,10 @@
 package com.gacfox.meowclaw.interceptor.llm;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gacfox.meowclaw.dto.chat.ProcessedImageDTO;
 import com.gacfox.meowclaw.service.chat.ImagePreprocessingService;
 import com.gacfox.meowclaw.tool.ImageToolResult;
 import com.gacfox.meowclaw.util.JsonUtil;
-import com.gacfox.meowclaw.dto.chat.ProcessedImageDTO;
 import com.gacfox.proarc.agentic.client.interceptor.LlmInterceptorChain;
 import com.gacfox.proarc.agentic.model.openai.Message;
 import com.gacfox.proarc.agentic.model.openai.ModelInfo;

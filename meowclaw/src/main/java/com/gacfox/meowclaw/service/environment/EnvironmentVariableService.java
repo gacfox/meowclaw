@@ -58,7 +58,9 @@ public class EnvironmentVariableService {
 
     @Transactional
     public EnvironmentVariableDTO create(CreateEnvironmentVariableRequest req) {
-        if (req.getAgentId() != null) requireAgent(req.getAgentId());
+        if (req.getAgentId() != null) {
+            requireAgent(req.getAgentId());
+        }
         String key = normalizeKey(req.getKey());
         requireValue(req.getValue());
         requireUnique(req.getAgentId(), key, null);
@@ -108,7 +110,9 @@ public class EnvironmentVariableService {
     }
 
     private void requireValue(String value) {
-        if (value == null) throw new IllegalArgumentException("环境变量值不能为null");
+        if (value == null) {
+            throw new IllegalArgumentException("环境变量值不能为null");
+        }
     }
 
     private void requireUnique(Long agentId, String key, Long excludedId) {

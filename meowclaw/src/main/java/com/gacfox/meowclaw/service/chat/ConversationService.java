@@ -194,7 +194,9 @@ public class ConversationService {
         conv.setCreatedAt(now);
         conv.setUpdatedAt(now);
         conv = conversationRepository.save(conv);
-        if (projectCwd != null) updateCwd(conv.getId(), projectCwd);
+        if (projectCwd != null) {
+            updateCwd(conv.getId(), projectCwd);
+        }
         return toDTO(conv);
     }
 
@@ -210,7 +212,9 @@ public class ConversationService {
     public ConversationDTO moveToProject(Long id, Long projectId) {
         Conversation conv = conversationRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("会话不存在"));
-        if (Objects.equals(conv.getProjectId(), projectId)) return toDTO(conv);
+        if (Objects.equals(conv.getProjectId(), projectId)) {
+            return toDTO(conv);
+        }
         if (chatEventBatchRepository.existsByConversationIdAndStatus(id, "RUNNING")) {
             throw new IllegalArgumentException("运行中的会话不能移动项目");
         }
@@ -312,7 +316,9 @@ public class ConversationService {
         ObjectNode root = contextRoot(conv.getContextJson());
         ObjectNode health = root.putObject("context");
         health.put("promptTokens", promptTokens);
-        if (contextLength != null) health.put("contextLength", contextLength);
+        if (contextLength != null) {
+            health.put("contextLength", contextLength);
+        }
         health.put("status", status);
         health.put("measuredAt", System.currentTimeMillis());
         saveContext(conv, root);
@@ -355,15 +361,20 @@ public class ConversationService {
     private void updateContextField(Long id, String name, String value) {
         Conversation conv = getById(id);
         ObjectNode root = contextRoot(conv.getContextJson());
-        if (value == null) root.putNull(name);
-        else root.put(name, value);
+        if (value == null) {
+            root.putNull(name);
+        } else {
+            root.put(name, value);
+        }
         saveContext(conv, root);
     }
 
     private ObjectNode contextRoot(String contextJson) {
         try {
             JsonNode node = contextJson == null ? null : objectMapper.readTree(contextJson);
-            if (node instanceof ObjectNode objectNode) return objectNode;
+            if (node instanceof ObjectNode objectNode) {
+                return objectNode;
+            }
         } catch (Exception ignored) {
         }
         return objectMapper.createObjectNode();
@@ -413,7 +424,9 @@ public class ConversationService {
             stream = stream.skip(1);
         }
         List<Long> batchIdsToDelete = stream.map(ChatEventBatch::getId).toList();
-        if (batchIdsToDelete.isEmpty()) return;
+        if (batchIdsToDelete.isEmpty()) {
+            return;
+        }
         chatEventRepository.deleteByBatchIdIn(batchIdsToDelete);
         messageRepository.deleteByBatchIdIn(batchIdsToDelete);
         contextRecapRepository.deleteByConversationIdAndFromBatchIdInOrConversationIdAndToBatchIdIn(

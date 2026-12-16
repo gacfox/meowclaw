@@ -64,14 +64,30 @@ public class LlmService {
     public LlmDTO update(Long id, UpdateLlmRequest req) {
         Llm llm = llmRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("配置不存在"));
-        if (req.getName() != null) llm.setName(req.getName());
-        if (req.getEndpointUrl() != null) llm.setEndpointUrl(req.getEndpointUrl());
-        if (req.getSk() != null) llm.setSk(req.getSk());
-        if (req.getModel() != null) llm.setModel(req.getModel());
-        if (req.getMaxTokens() != null) llm.setMaxTokens(req.getMaxTokens());
-        if (req.getContextLength() != null) llm.setContextLength(req.getContextLength());
-        if (req.getTemperature() != null) llm.setTemperature(req.getTemperature());
-        if (req.getCapabilities() != null) llm.setCapabilities(req.getCapabilities());
+        if (req.getName() != null) {
+            llm.setName(req.getName());
+        }
+        if (req.getEndpointUrl() != null) {
+            llm.setEndpointUrl(req.getEndpointUrl());
+        }
+        if (req.getSk() != null) {
+            llm.setSk(req.getSk());
+        }
+        if (req.getModel() != null) {
+            llm.setModel(req.getModel());
+        }
+        if (req.getMaxTokens() != null) {
+            llm.setMaxTokens(req.getMaxTokens());
+        }
+        if (req.getContextLength() != null) {
+            llm.setContextLength(req.getContextLength());
+        }
+        if (req.getTemperature() != null) {
+            llm.setTemperature(req.getTemperature());
+        }
+        if (req.getCapabilities() != null) {
+            llm.setCapabilities(req.getCapabilities());
+        }
         if (req.getReasoningEffortOptions() != null) {
             llm.setReasoningEffortOptions(normalizeReasoningEffortOptions(req.getReasoningEffortOptions()));
         }

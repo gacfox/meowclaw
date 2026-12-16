@@ -1,11 +1,7 @@
 package com.gacfox.meowclaw.controller.model;
 
 import com.gacfox.meowclaw.dto.common.ApiResult;
-import com.gacfox.meowclaw.dto.model.CreateLlmRequest;
-import com.gacfox.meowclaw.dto.model.LlmDTO;
-import com.gacfox.meowclaw.dto.model.LlmTestRequest;
-import com.gacfox.meowclaw.dto.model.LlmTestResultDTO;
-import com.gacfox.meowclaw.dto.model.UpdateLlmRequest;
+import com.gacfox.meowclaw.dto.model.*;
 import com.gacfox.meowclaw.service.model.LlmService;
 import com.gacfox.meowclaw.service.model.LlmTestService;
 import io.swagger.v3.oas.annotations.Operation;

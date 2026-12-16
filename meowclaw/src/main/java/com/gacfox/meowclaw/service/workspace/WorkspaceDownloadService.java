@@ -148,7 +148,7 @@ public class WorkspaceDownloadService {
         }
         for (Path segment : path) {
             String value = segment.toString();
-            if (value.equals("..") || value.equals(".") || value.isBlank()) {
+            if ("..".equals(value) || ".".equals(value) || value.isBlank()) {
                 throw new IllegalArgumentException("非法 ZIP 条目路径");
             }
         }

@@ -14,7 +14,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * 将发送给模型的图片限制在统一的尺寸和Base64负载预算内。
@@ -46,14 +49,18 @@ public class ImagePreprocessingService {
         Path path = source.toAbsolutePath().normalize();
         CacheKey key = new CacheKey(path, Files.size(path), Files.getLastModifiedTime(path).toMillis(), mimeType);
         ProcessedImageDTO cached = cache.get(key);
-        if (cached != null) return cached;
+        if (cached != null) {
+            return cached;
+        }
 
         byte[] original = Files.readAllBytes(path);
         int width;
         int height;
         try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(original))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
-            if (!readers.hasNext()) throw new IllegalArgumentException("无法识别图片格式: " + path);
+            if (!readers.hasNext()) {
+                throw new IllegalArgumentException("无法识别图片格式: " + path);
+            }
             ImageReader reader = readers.next();
             try {
                 reader.setInput(input);
@@ -72,7 +79,9 @@ public class ImagePreprocessingService {
             result = new ProcessedImageDTO(original, mimeType);
         } else {
             BufferedImage image = ImageIO.read(new ByteArrayInputStream(original));
-            if (image == null) throw new IllegalArgumentException("图片解码失败: " + path);
+            if (image == null) {
+                throw new IllegalArgumentException("图片解码失败: " + path);
+            }
             if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
                 double scale = Math.min((double) MAX_DIMENSION / width, (double) MAX_DIMENSION / height);
                 image = resize(image, Math.max(1, (int) Math.round(width * scale)),
@@ -90,7 +99,9 @@ public class ImagePreprocessingService {
             if ("image/png".equals(mimeType) || "image/gif".equals(mimeType)) {
                 String format = "image/png".equals(mimeType) ? "png" : "gif";
                 ByteArrayOutputStream output = new ByteArrayOutputStream();
-                if (!ImageIO.write(current, format, output)) throw new IOException("没有可用的图片编码器: " + format);
+                if (!ImageIO.write(current, format, output)) {
+                    throw new IOException("没有可用的图片编码器: " + format);
+                }
                 byte[] encoded = output.toByteArray();
                 if (base64Length(encoded.length) <= MAX_BASE64_BYTES) {
                     return new ProcessedImageDTO(encoded, mimeType);
@@ -126,7 +137,9 @@ public class ImagePreprocessingService {
 
     private byte[] encodeJpeg(BufferedImage image, float quality) throws IOException {
         Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpeg");
-        if (!writers.hasNext()) throw new IOException("没有可用的JPEG编码器");
+        if (!writers.hasNext()) {
+            throw new IOException("没有可用的JPEG编码器");
+        }
         ImageWriter writer = writers.next();
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         try (ImageOutputStream stream = ImageIO.createImageOutputStream(output)) {

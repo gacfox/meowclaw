@@ -17,14 +17,16 @@ public class RrfFusionUtil {
      * @param topN        返回数量
      */
     public static List<Long> fuse(List<List<Long>> rankedLists, int topN) {
-        Map<Long, Double> scores = new HashMap<>();
+        Map<Long, Double> scores = new HashMap<>(64);
         for (List<Long> list : rankedLists) {
             if (list == null || list.isEmpty()) {
                 continue;
             }
             for (int i = 0; i < list.size(); i++) {
                 Long id = list.get(i);
-                if (id == null) continue;
+                if (id == null) {
+                    continue;
+                }
                 double score = 1.0 / (K + i + 1);
                 scores.merge(id, score, Double::sum);
             }

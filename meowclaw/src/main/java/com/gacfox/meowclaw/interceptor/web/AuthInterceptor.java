@@ -96,8 +96,8 @@ public class AuthInterceptor implements HandlerInterceptor {
     }
 
     private boolean isA2APath(String path) {
-        return path.equals("/a2a") || path.startsWith("/a2a/")
-                || path.equals("/.well-known") || path.startsWith("/.well-known/");
+        return "/a2a".equals(path) || path.startsWith("/a2a/")
+                || "/.well-known".equals(path) || path.startsWith("/.well-known/");
     }
 
     private String pathWithinApplication(HttpServletRequest request) {

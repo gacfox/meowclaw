@@ -1,11 +1,7 @@
 package com.gacfox.meowclaw.service.memory;
 
-import com.gacfox.meowclaw.dto.memory.MemoryNodeEntityWithVectorDTO;
 import com.gacfox.meowclaw.dto.common.Pagination;
-import com.gacfox.meowclaw.dto.memory.MemoryEntityDTO;
-import com.gacfox.meowclaw.dto.memory.MemoryGraphDTO;
-import com.gacfox.meowclaw.dto.memory.MemoryNodeDTO;
-import com.gacfox.meowclaw.dto.memory.MemoryWriteDecision;
+import com.gacfox.meowclaw.dto.memory.*;
 import com.gacfox.meowclaw.entity.Agent;
 import com.gacfox.meowclaw.entity.MemoryEntity;
 import com.gacfox.meowclaw.entity.MemoryNode;
@@ -262,7 +258,7 @@ public class MemoryService {
     @Transactional(readOnly = true)
     public List<MemoryEntityDTO> listEntities(Long agentId) {
         ensureAgentExists(agentId);
-        Map<Long, Long> countMap = new HashMap<>();
+        Map<Long, Long> countMap = new HashMap<>(64);
         for (Object[] row : memoryNodeEntityRepository.countByEntityForAgent(agentId)) {
             countMap.put((Long) row[0], (Long) row[1]);
         }
@@ -286,7 +282,7 @@ public class MemoryService {
         List<MemoryNodeEntity> relations = nodeIds.isEmpty() ? List.of()
                 : memoryNodeEntityRepository.findByNodeIdIn(nodeIds);
         Set<Long> entityIds = relations.stream().map(MemoryNodeEntity::getEntityId).collect(Collectors.toSet());
-        Map<Long, MemoryEntity> entityMap = new HashMap<>();
+        Map<Long, MemoryEntity> entityMap = new HashMap<>((int) (entityIds.size() / 0.75f) + 1);
         for (MemoryEntity e : memoryEntityRepository.findAllById(entityIds)) {
             entityMap.put(e.getId(), e);
         }
@@ -393,7 +389,7 @@ public class MemoryService {
 
         List<MemoryEntity> existingEntities = entityNames.isEmpty() ? List.of()
                 : memoryEntityRepository.findByAgentIdAndNameIn(agentId, entityNames);
-        Map<String, MemoryEntity> entityByName = new HashMap<>();
+        Map<String, MemoryEntity> entityByName = new HashMap<>((int) (entityNames.size() / 0.75f) + 1);
         for (MemoryEntity e : existingEntities) {
             entityByName.put(e.getName(), e);
         }
@@ -506,7 +502,7 @@ public class MemoryService {
             return List.of();
         }
         List<MemoryNode> nodes = memoryNodeRepository.findByAgentIdAndIdIn(agentId, ids);
-        Map<Long, MemoryNode> nodeMap = new HashMap<>();
+        Map<Long, MemoryNode> nodeMap = new HashMap<>((int) (nodes.size() / 0.75f) + 1);
         for (MemoryNode n : nodes) {
             nodeMap.put(n.getId(), n);
         }
@@ -516,7 +512,7 @@ public class MemoryService {
                 .map(MemoryNodeEntity::getEntityId)
                 .collect(Collectors.toSet());
         List<MemoryEntity> entities = memoryEntityRepository.findAllById(entityIds);
-        Map<Long, MemoryEntity> entityMap = new HashMap<>();
+        Map<Long, MemoryEntity> entityMap = new HashMap<>((int) (entities.size() / 0.75f) + 1);
         for (MemoryEntity e : entities) {
             entityMap.put(e.getId(), e);
         }
@@ -533,7 +529,7 @@ public class MemoryService {
             }
         }
 
-        Map<Long, List<MemoryNodeEntity>> relationsByNode = new HashMap<>();
+        Map<Long, List<MemoryNodeEntity>> relationsByNode = new HashMap<>((int) (nodes.size() / 0.75f) + 1);
         for (MemoryNodeEntity r : relations) {
             relationsByNode.computeIfAbsent(r.getNodeId(), k -> new ArrayList<>()).add(r);
         }
@@ -541,7 +537,9 @@ public class MemoryService {
         List<MemoryNodeDTO> result = new ArrayList<>();
         for (Long id : ids) {
             MemoryNode node = nodeMap.get(id);
-            if (node == null) continue;
+            if (node == null) {
+                continue;
+            }
             List<MemoryNodeEntity> nodeRelations = relationsByNode.getOrDefault(id, List.of());
             result.add(toNodeDTO(node, nodeRelations, entityMap.values()));
         }
@@ -557,7 +555,7 @@ public class MemoryService {
         dto.setCreatedAt(node.getCreatedAt());
         dto.setUpdatedAt(node.getUpdatedAt());
 
-        Map<Long, MemoryEntity> entityMap = new HashMap<>();
+        Map<Long, MemoryEntity> entityMap = new HashMap<>((int) (entities.size() / 0.75f) + 1);
         for (MemoryEntity e : entities) {
             entityMap.put(e.getId(), e);
         }
@@ -576,7 +574,9 @@ public class MemoryService {
         List<MemoryNodeDTO.MemoryEntityDTO> entityDTOs = new ArrayList<>();
         for (Long entityId : relatedEntityIds) {
             MemoryEntity e = entityMap.get(entityId);
-            if (e == null) continue;
+            if (e == null) {
+                continue;
+            }
             MemoryNodeDTO.MemoryEntityDTO ed = new MemoryNodeDTO.MemoryEntityDTO();
             ed.setId(e.getId());
             ed.setName(e.getName());
@@ -650,8 +650,12 @@ public class MemoryService {
 
     private int normalizeLimit(Integer limit) {
         int value = limit == null ? 3 : limit;
-        if (value < 1) value = 1;
-        if (value > 20) value = 20;
+        if (value < 1) {
+            value = 1;
+        }
+        if (value > 20) {
+            value = 20;
+        }
         return value;
     }
 

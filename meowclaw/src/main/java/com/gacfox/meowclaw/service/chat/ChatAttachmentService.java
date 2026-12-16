@@ -1,7 +1,7 @@
 package com.gacfox.meowclaw.service.chat;
 
-import com.gacfox.meowclaw.dto.chat.ProcessedImageDTO;
 import com.gacfox.meowclaw.dto.chat.ChatAttachmentDTO;
+import com.gacfox.meowclaw.dto.chat.ProcessedImageDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -98,7 +98,7 @@ public class ChatAttachmentService {
         }
         int comma = dataUrl.indexOf(',');
         int semicolon = dataUrl.indexOf(';');
-        if (comma < 0 || semicolon < 0 || semicolon > comma || !dataUrl.substring(semicolon + 1, comma).equals("base64")) {
+        if (comma < 0 || semicolon < 0 || semicolon > comma || !"base64".equals(dataUrl.substring(semicolon + 1, comma))) {
             throw new IllegalArgumentException("图片数据格式非法，仅支持 base64 data URL");
         }
         String mimeType = dataUrl.substring("data:".length(), semicolon);

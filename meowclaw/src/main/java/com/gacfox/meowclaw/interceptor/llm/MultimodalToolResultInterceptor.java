@@ -1,9 +1,9 @@
 package com.gacfox.meowclaw.interceptor.llm;
 
-import com.gacfox.meowclaw.service.chat.ImagePreprocessingService;
-import com.gacfox.meowclaw.tool.ImageToolResult;
-import com.gacfox.meowclaw.tool.ImageRef;
 import com.gacfox.meowclaw.dto.chat.ProcessedImageDTO;
+import com.gacfox.meowclaw.service.chat.ImagePreprocessingService;
+import com.gacfox.meowclaw.tool.ImageRef;
+import com.gacfox.meowclaw.tool.ImageToolResult;
 import com.gacfox.proarc.agentic.client.interceptor.LlmInterceptor;
 import com.gacfox.proarc.agentic.client.interceptor.LlmInterceptorChain;
 import com.gacfox.proarc.agentic.model.openai.Message;

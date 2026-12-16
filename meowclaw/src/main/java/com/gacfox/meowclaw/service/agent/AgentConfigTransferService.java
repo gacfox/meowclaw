@@ -185,7 +185,7 @@ public class AgentConfigTransferService {
     }
 
     private Map<Long, Long> importLlms(List<AgentConfigBundleDTO.LlmData> items, ConfigImportResultDTO result) {
-        Map<Long, Long> idMap = new HashMap<>();
+        Map<Long, Long> idMap = new HashMap<>((int) (items.size() / 0.75f) + 1);
         for (AgentConfigBundleDTO.LlmData data : items) {
             if (data == null) {
                 recordFailure(result, LLM, null, null, "配置项不能为空");
@@ -206,7 +206,7 @@ public class AgentConfigTransferService {
 
     private Map<Long, Long> importEmbeddingModels(List<AgentConfigBundleDTO.EmbeddingModelData> items,
                                                   ConfigImportResultDTO result) {
-        Map<Long, Long> idMap = new HashMap<>();
+        Map<Long, Long> idMap = new HashMap<>((int) (items.size() / 0.75f) + 1);
         for (AgentConfigBundleDTO.EmbeddingModelData data : items) {
             if (data == null) {
                 recordFailure(result, EMBEDDING_MODEL, null, null, "配置项不能为空");
@@ -306,7 +306,7 @@ public class AgentConfigTransferService {
     private Map<Long, Long> importAgents(List<AgentConfigBundleDTO.AgentData> items, Map<Long, Long> llmIds,
                                          Map<Long, Long> embeddingModelIds, Set<String> exportedMcpNames,
                                          Map<String, String> mcpNames, ConfigImportResultDTO result) {
-        Map<Long, Long> idMap = new HashMap<>();
+        Map<Long, Long> idMap = new HashMap<>((int) (items.size() / 0.75f) + 1);
         for (AgentConfigBundleDTO.AgentData data : items) {
             if (data == null) {
                 recordFailure(result, AGENT, null, null, "配置项不能为空");
@@ -545,8 +545,8 @@ public class AgentConfigTransferService {
                                             Map<String, String> mcpNames) {
         String matchedSourceName = null;
         for (String sourceName : exportedMcpNames) {
-            if (sourceName != null && toolName.startsWith(sourceName + "__")
-                    && (matchedSourceName == null || sourceName.length() > matchedSourceName.length())) {
+            boolean betterMatch = matchedSourceName == null || sourceName.length() > matchedSourceName.length();
+            if (sourceName != null && toolName.startsWith(sourceName + "__") && betterMatch) {
                 matchedSourceName = sourceName;
             }
         }

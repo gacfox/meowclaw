@@ -7,19 +7,19 @@ import org.a2aproject.sdk.server.events.MainEventBusProcessor;
 import org.a2aproject.sdk.server.events.QueueManager;
 import org.a2aproject.sdk.server.requesthandlers.DefaultRequestHandler;
 import org.a2aproject.sdk.server.tasks.PushNotificationConfigStore;
-import org.a2aproject.sdk.transport.jsonrpc.handler.JSONRPCHandler;
 import org.a2aproject.sdk.server.tasks.TaskStore;
 import org.a2aproject.sdk.spec.AgentCard;
+import org.a2aproject.sdk.transport.jsonrpc.handler.JSONRPCHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.*;
 
 @Configuration
 public class A2AServerConfiguration {
+    private static final int MAX_POOL_SIZE = 64;
+    private static final long KEEP_ALIVE_SECONDS = 60L;
+
     @Bean
     AgentCard a2aAgentCard(A2AAgentCardService agentCardService) {
         return agentCardService.getInternalAgentCard();
@@ -27,12 +27,12 @@ public class A2AServerConfiguration {
 
     @Bean(destroyMethod = "shutdown")
     ExecutorService a2aExecutor() {
-        return Executors.newCachedThreadPool(threadFactory("a2a-agent-"));
+        return cachedThreadPool("a2a-agent-");
     }
 
     @Bean(destroyMethod = "shutdown")
     ExecutorService a2aEventConsumerExecutor() {
-        return Executors.newCachedThreadPool(threadFactory("a2a-event-consumer-"));
+        return cachedThreadPool("a2a-event-consumer-");
     }
 
     @Bean(destroyMethod = "shutdown")
@@ -68,6 +68,11 @@ public class A2AServerConfiguration {
                 .pushNotificationsEnabled(false)
                 .build();
         return new JSONRPCHandler(agentCard, requestHandler, a2aExecutor);
+    }
+
+    private ExecutorService cachedThreadPool(String threadNamePrefix) {
+        return new ThreadPoolExecutor(0, MAX_POOL_SIZE, KEEP_ALIVE_SECONDS, TimeUnit.SECONDS,
+                new SynchronousQueue<>(), threadFactory(threadNamePrefix));
     }
 
     private ThreadFactory threadFactory(String prefix) {

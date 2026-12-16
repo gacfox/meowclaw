@@ -69,7 +69,7 @@ public class TraceService {
         List<ChatEventBatch> batches = pageResult.getContent();
 
         List<Long> batchIds = batches.stream().map(ChatEventBatch::getId).toList();
-        Map<Long, Long> callCounts = new HashMap<>();
+        Map<Long, Long> callCounts = new HashMap<>((int) (batchIds.size() / 0.75f) + 1);
         if (!batchIds.isEmpty()) {
             for (Object[] row : llmCallLogRepository.countByBatchIdIn(batchIds)) {
                 callCounts.put((Long) row[0], (Long) row[1]);

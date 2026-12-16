@@ -1,6 +1,5 @@
 package com.gacfox.meowclaw.service.workspace;
 
-import com.gacfox.meowclaw.dto.workspace.WorkspaceFilePreviewDTO;
 import com.gacfox.meowclaw.dto.workspace.*;
 import com.gacfox.meowclaw.entity.Agent;
 import com.gacfox.meowclaw.exception.UnsupportedWorkspaceFileTypeException;
@@ -493,7 +492,7 @@ public class WorkspaceService {
 
     public String validateFileName(String fileName) {
         String name = fileName == null ? "" : fileName;
-        if (name.isEmpty() || name.equals(".") || name.equals("..")
+        if (name.isEmpty() || ".".equals(name) || "..".equals(name)
                 || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0 || name.indexOf('\0') >= 0
                 || name.chars().anyMatch(ch -> ch < 32 || "<>:\"|?*".indexOf(ch) >= 0)) {
             throw new IllegalArgumentException("文件名无效");
@@ -535,6 +534,7 @@ public class WorkspaceService {
                 }
                 case RENAME -> target = uniqueTarget(target.getParent(), target.getFileName().toString());
                 case OVERWRITE -> deleteRecursively(target);
+                default -> throw new IllegalStateException("不支持的目标冲突策略: " + strategy);
             }
         }
         copyTree(source, target);
@@ -570,6 +570,7 @@ public class WorkspaceService {
                 }
                 case RENAME -> target = uniqueTarget(target.getParent(), target.getFileName().toString());
                 case OVERWRITE -> deleteRecursively(target);
+                default -> throw new IllegalStateException("不支持的目标冲突策略: " + strategy);
             }
         }
         while (true) {
@@ -698,7 +699,7 @@ public class WorkspaceService {
         String[] parts = original.replace('\\', '/').split("/");
         for (int i = parts.length - 1; i >= 0; i--) {
             String part = parts[i];
-            if (!part.isEmpty() && !part.equals(".") && !part.equals("..")) {
+            if (!part.isEmpty() && !".".equals(part) && !"..".equals(part)) {
                 return part;
             }
         }

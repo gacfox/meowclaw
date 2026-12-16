@@ -85,7 +85,7 @@ public class SystemPromptService {
      * 构建系统提示词，并在派生工具可用时列出当前智能体可委派的专业子智能体
      */
     public String buildSystemPrompt(Agent agent, List<String> toolNames) {
-        Map<String, Object> vars = new HashMap<>();
+        Map<String, Object> vars = new HashMap<>(16);
         String persona = agent.getPersona();
         if (persona != null && !persona.isBlank()) {
             vars.put("persona", persona.strip());
@@ -164,7 +164,7 @@ public class SystemPromptService {
         String workspaceFolder = agent.getWorkspaceFolder();
         boolean hasWorkspace = workspaceFolder != null && !workspaceFolder.isBlank();
         List<SkillSummary> skills = hasWorkspace ? listInstalledSkills(workspaceFolder) : List.of();
-        Map<String, Object> vars = new HashMap<>();
+        Map<String, Object> vars = new HashMap<>(16);
         vars.put("currentDate", LocalDate.now());
         vars.put("osName", System.getProperty("os.name"));
         vars.put("hasWorkspace", hasWorkspace);
@@ -193,17 +193,23 @@ public class SystemPromptService {
 
     private List<SkillSummary> listInstalledSkills(String workspacePath) {
         Path skillRoot = Paths.get(workspacePath, ".skill");
-        if (!Files.isDirectory(skillRoot)) return List.of();
+        if (!Files.isDirectory(skillRoot)) {
+            return List.of();
+        }
         List<SkillSummary> result = new ArrayList<>();
         try (Stream<Path> dirs = Files.list(skillRoot)) {
             dirs.filter(Files::isDirectory).forEach(directory -> {
                 Path markdown = directory.resolve("SKILL.md");
-                if (!Files.isRegularFile(markdown)) return;
+                if (!Files.isRegularFile(markdown)) {
+                    return;
+                }
                 try {
                     String content = Files.readString(markdown, StandardCharsets.UTF_8);
                     Map<String, Object> frontmatter = FrontmatterParseUtil.parse(content);
                     Object name = frontmatter.get("name");
-                    if (name == null) return;
+                    if (name == null) {
+                        return;
+                    }
                     Object description = frontmatter.get("description");
                     result.add(new SkillSummary(String.valueOf(name),
                             description == null ? null : String.valueOf(description)));

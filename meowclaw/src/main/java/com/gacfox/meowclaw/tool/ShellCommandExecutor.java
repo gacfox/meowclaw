@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Shell命令共享执行器，负责进程树生命周期、输出读取和结果截断
@@ -21,8 +22,15 @@ import java.util.concurrent.*;
 public class ShellCommandExecutor {
     private static final int MAX_OUTPUT_LENGTH = 10000;
     private static final long TERMINATION_GRACE_MILLIS = 2000;
+    private static final int MAX_OUTPUT_READER_THREADS = 64;
     private static final boolean IS_WINDOWS = System.getProperty("os.name").toLowerCase().contains("windows");
-    private static final ExecutorService OUTPUT_READER = Executors.newCachedThreadPool();
+    private static final AtomicInteger OUTPUT_READER_SEQUENCE = new AtomicInteger();
+    private static final ExecutorService OUTPUT_READER = new ThreadPoolExecutor(
+            0, MAX_OUTPUT_READER_THREADS, 60L, TimeUnit.SECONDS, new SynchronousQueue<>(), runnable -> {
+        Thread thread = new Thread(runnable, "shell-output-reader-" + OUTPUT_READER_SEQUENCE.incrementAndGet());
+        thread.setDaemon(true);
+        return thread;
+    });
     private static volatile Charset cachedWindowsCharset;
 
     private final EnvironmentVariableService environmentVariableService;
@@ -101,9 +109,13 @@ public class ShellCommandExecutor {
     private void terminateProcessTree(Process process) throws InterruptedException {
         List<ProcessHandle> handles = processTree(process);
         for (ProcessHandle handle : handles) {
-            if (handle.isAlive()) handle.destroy();
+            if (handle.isAlive()) {
+                handle.destroy();
+            }
         }
-        if (waitForExit(handles, TERMINATION_GRACE_MILLIS)) return;
+        if (waitForExit(handles, TERMINATION_GRACE_MILLIS)) {
+            return;
+        }
 
         List<ProcessHandle> survivors = new ArrayList<>(handles.stream().filter(ProcessHandle::isAlive).toList());
         if (process.isAlive()) {
@@ -125,7 +137,9 @@ public class ShellCommandExecutor {
     private boolean waitForExit(List<ProcessHandle> handles, long timeoutMillis) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
         while (System.nanoTime() < deadline) {
-            if (handles.stream().noneMatch(ProcessHandle::isAlive)) return true;
+            if (handles.stream().noneMatch(ProcessHandle::isAlive)) {
+                return true;
+            }
             Thread.sleep(25);
         }
         return handles.stream().noneMatch(ProcessHandle::isAlive);
@@ -174,8 +188,12 @@ public class ShellCommandExecutor {
     }
 
     private String truncate(String s) {
-        if (s == null) return "";
-        if (s.length() <= MAX_OUTPUT_LENGTH) return s;
+        if (s == null) {
+            return "";
+        }
+        if (s.length() <= MAX_OUTPUT_LENGTH) {
+            return s;
+        }
         return s.substring(0, MAX_OUTPUT_LENGTH) + "\n... (output truncated)";
     }
 }
