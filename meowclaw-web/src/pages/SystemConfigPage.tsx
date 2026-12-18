@@ -24,6 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { A2AConfigCard } from "@/components/system-config/A2AConfigCard";
+import { MemoryConsolidationConfigCard } from "@/components/system-config/MemoryConsolidationConfigCard";
 import {
   Dialog,
   DialogContent,
@@ -279,6 +280,8 @@ export function SystemConfigPage() {
           </div>
         </CardContent>
       </Card>
+
+      <MemoryConsolidationConfigCard />
 
       <A2AConfigCard />
 

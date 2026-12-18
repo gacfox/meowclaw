@@ -1,5 +1,6 @@
 package com.gacfox.meowclaw.service.memory;
 
+import com.gacfox.meowclaw.dto.memory.MemoryConsolidationDecision;
 import com.gacfox.meowclaw.dto.memory.MemoryNodeDTO;
 import com.gacfox.meowclaw.dto.memory.MemoryWriteDecision;
 import com.gacfox.meowclaw.entity.Agent;
@@ -57,7 +58,11 @@ public class MemoryExtractionService {
     @Value("classpath:prompt/memory-write-prompt.md")
     private Resource promptResource;
 
+    @Value("classpath:prompt/memory-consolidation-prompt.md")
+    private Resource consolidationPromptResource;
+
     private String promptTemplate;
+    private String consolidationPromptTemplate;
 
     @Autowired
     public MemoryExtractionService(AgentRepository agentRepository,
@@ -85,6 +90,7 @@ public class MemoryExtractionService {
     @PostConstruct
     public void init() throws IOException {
         this.promptTemplate = promptResource.getContentAsString(StandardCharsets.UTF_8);
+        this.consolidationPromptTemplate = consolidationPromptResource.getContentAsString(StandardCharsets.UTF_8);
     }
 
     /**
@@ -128,6 +134,41 @@ public class MemoryExtractionService {
             result.setContent(content);
         }
         return result;
+    }
+
+    /**
+     * 对一条已抽样记忆及其候选做保守的离线合并决策，失败由调用方按 KEEP_BOTH 处理。
+     */
+    public MemoryConsolidationDecision decideConsolidation(Long agentId, MemoryNodeDTO target,
+                                                            List<MemoryNodeDTO> candidates) {
+        Agent agent = agentRepository.findById(agentId)
+                .orElseThrow(() -> new IllegalArgumentException("智能体不存在"));
+        Llm secondaryLlm = llmRepository.findById(agent.getSecondaryLlmId())
+                .orElseThrow(() -> new IllegalArgumentException("辅助LLM配置不存在"));
+
+        String candidateMemories = candidates.stream()
+                .map(node -> "- [" + node.getId() + "] (" + node.getType() + ") " + node.getContent())
+                .collect(Collectors.joining("\n"));
+        String userPrompt = PromptTemplate.build(consolidationPromptTemplate, Map.of(
+                "targetId", target.getId().toString(),
+                "targetType", target.getType(),
+                "targetContent", target.getContent(),
+                "candidateMemories", candidateMemories));
+
+        LlmClient client = buildLlmClient(secondaryLlm, agentId, null);
+        StructuredExecutor executor = new StructuredExecutor(client);
+        StructuredChatRequest<MemoryConsolidationDecision> request =
+                StructuredChatRequest.<MemoryConsolidationDecision>builder()
+                        .messages(List.of(Message.builder()
+                                .role(Message.ROLE_USER)
+                                .content(userPrompt)
+                                .build()))
+                        .responseType(MemoryConsolidationDecision.class)
+                        .toolName("consolidate_memory")
+                        .temperature(0.1)
+                        .maxTokens(secondaryLlm.getMaxTokens())
+                        .build();
+        return executor.execute(request).extract();
     }
 
     private String buildReferenceEntities(Long agentId, String content) {

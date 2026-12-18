@@ -16,6 +16,9 @@ import java.util.List;
 public interface MemoryNodeRepository extends JpaRepository<MemoryNode, Long> {
     long countByAgentId(Long agentId);
 
+    @Query("select n.id from MemoryNode n where n.agentId = :agentId")
+    List<Long> findIdsByAgentId(@Param("agentId") Long agentId);
+
     List<MemoryNode> findByAgentIdAndIdIn(Long agentId, Collection<Long> ids);
 
     @Query("""

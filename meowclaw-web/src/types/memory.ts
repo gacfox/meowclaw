@@ -31,3 +31,41 @@ export interface MemoryGraph {
   entities: { id: number; name: string }[];
   relations: { memoryId: number; entityId: number; description: string }[];
 }
+
+export type MemoryConsolidationTriggerType = "CRON" | "FIXED_INTERVAL";
+
+export interface MemoryConsolidationConfig {
+  enabled: boolean;
+  triggerType: MemoryConsolidationTriggerType;
+  cronExpression: string;
+  intervalMinutes: number;
+}
+
+export interface UpdateMemoryConsolidationConfig {
+  enabled: boolean;
+  triggerType: MemoryConsolidationTriggerType;
+  cronExpression: string;
+  intervalMinutes: number;
+}
+
+export type MemoryConsolidationRunState = "IDLE" | "RUNNING" | "COMPLETED" | "FAILED";
+
+export interface MemoryConsolidationStatus {
+  state: MemoryConsolidationRunState;
+  runId: number | null;
+  startedAt: number | null;
+  finishedAt: number | null;
+  currentAgentId: number | null;
+  currentAgentName: string | null;
+  totalAgents: number;
+  processedAgents: number;
+  sampledCount: number;
+  processedCount: number;
+  mergedCount: number;
+  orphanEntityCount: number;
+  llmFailureCount: number;
+  staleSkipCount: number;
+  indexFailureCount: number;
+  failedCount: number;
+  error: string | null;
+}

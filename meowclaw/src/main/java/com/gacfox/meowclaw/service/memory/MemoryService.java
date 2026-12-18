@@ -26,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
@@ -181,8 +182,12 @@ public class MemoryService {
     }
 
     private List<MemoryNodeDTO> recallInternal(Long agentId, String query, Integer limit, boolean updateAccessTime) {
+        return recallInternalWithLimit(agentId, query, normalizeLimit(limit), updateAccessTime);
+    }
+
+    private List<MemoryNodeDTO> recallInternalWithLimit(Long agentId, String query, int finalLimit,
+                                                         boolean updateAccessTime) {
         ensureAgentExists(agentId);
-        int finalLimit = normalizeLimit(limit);
         if (query == null || query.isBlank()) {
             return List.of();
         }
@@ -250,6 +255,149 @@ public class MemoryService {
     @Transactional(readOnly = true)
     public List<MemoryNodeDTO> recallPreview(Long agentId, String query, Integer limit) {
         return recallInternal(agentId, query, limit, false);
+    }
+
+    /**
+     * 均匀随机、无放回抽取离线整理锚点，不更新记忆访问时间。
+     */
+    @Transactional(readOnly = true)
+    public List<MemoryNodeDTO> sampleForConsolidation(Long agentId, int limit) {
+        ensureAgentExists(agentId);
+        List<Long> ids = new ArrayList<>(memoryNodeRepository.findIdsByAgentId(agentId));
+        Collections.shuffle(ids);
+        List<Long> sampledIds = new ArrayList<>(ids.subList(0, Math.min(limit, ids.size())));
+        return loadNodesWithRelations(agentId, sampledIds, false);
+    }
+
+    /**
+     * 为离线整理多取一条候选以排除锚点自身，公开召回接口仍保持最多 20 条。
+     */
+    @Transactional(readOnly = true)
+    public List<MemoryNodeDTO> findConsolidationCandidates(Long agentId, MemoryNodeDTO anchor,
+                                                            int candidateLimit, Set<Long> excludedIds) {
+        Set<Long> excluded = excludedIds == null ? new HashSet<>() : new HashSet<>(excludedIds);
+        excluded.add(anchor.getId());
+        return recallInternalWithLimit(agentId, anchor.getContent(), candidateLimit + excluded.size(), false).stream()
+                .filter(candidate -> !excluded.contains(candidate.getId()))
+                .limit(candidateLimit)
+                .toList();
+    }
+
+    /**
+     * 合并两条已有记忆，保留目标节点并迁移来源关系；快照过期时安全跳过。
+     */
+    public MemoryConsolidationMergeResult mergeConsolidation(Long agentId, MemoryNodeDTO targetSnapshot,
+                                                              MemoryNodeDTO sourceSnapshot, String mergedContent) {
+        if (mergedContent == null || mergedContent.isBlank()) {
+            throw new IllegalArgumentException("合并后的记忆内容不能为空");
+        }
+        if (targetSnapshot.getId().equals(sourceSnapshot.getId())) {
+            return MemoryConsolidationMergeResult.STALE;
+        }
+        lock(agentId);
+        try {
+            List<MemoryNode> nodes = memoryNodeRepository.findByAgentIdAndIdIn(agentId,
+                    List.of(targetSnapshot.getId(), sourceSnapshot.getId()));
+            Map<Long, MemoryNode> nodeMap = nodes.stream()
+                    .collect(Collectors.toMap(MemoryNode::getId, node -> node));
+            MemoryNode target = nodeMap.get(targetSnapshot.getId());
+            MemoryNode source = nodeMap.get(sourceSnapshot.getId());
+            if (!matchesSnapshot(target, targetSnapshot) || !matchesSnapshot(source, sourceSnapshot)
+                    || !Objects.equals(target.getType(), source.getType())) {
+                return MemoryConsolidationMergeResult.STALE;
+            }
+
+            List<MemoryNodeEntity> targetRelations = memoryNodeEntityRepository.findByNodeId(target.getId());
+            List<MemoryNodeEntity> sourceRelations = memoryNodeEntityRepository.findByNodeId(source.getId());
+            Set<String> relationKeys = targetRelations.stream()
+                    .map(MemoryService::relationKey)
+                    .collect(Collectors.toSet());
+            long now = System.currentTimeMillis();
+            List<MemoryNodeEntity> relationsToCopy = sourceRelations.stream()
+                    .filter(relation -> relationKeys.add(relationKey(relation)))
+                    .map(relation -> copyRelation(relation, target.getId(), now))
+                    .toList();
+
+            List<String> relationDescriptions = relationsToCopy.stream()
+                    .map(MemoryNodeEntity::getDescription)
+                    .toList();
+            List<float[]> vectors = computeVectors(agentId, mergedContent.trim(), relationDescriptions);
+            float[] targetVector = vectors.isEmpty() ? null : vectors.get(0);
+            List<MemoryNodeEntityWithVectorDTO> indexedRelations = new ArrayList<>();
+
+            AtomicBoolean databaseCommitted = new AtomicBoolean();
+            try {
+                transactionTemplate.execute(status -> {
+                    target.setContent(mergedContent.trim());
+                    target.setUpdatedAt(now);
+                    MemoryNode savedTarget = memoryNodeRepository.save(target);
+                    List<MemoryNodeEntity> savedRelations = relationsToCopy.isEmpty()
+                            ? List.of() : memoryNodeEntityRepository.saveAll(relationsToCopy);
+                    for (int i = 0; i < savedRelations.size(); i++) {
+                        float[] relationVector = vectors.isEmpty() || i + 1 >= vectors.size()
+                                ? null : vectors.get(i + 1);
+                        indexedRelations.add(new MemoryNodeEntityWithVectorDTO(savedRelations.get(i), relationVector));
+                    }
+                    deleteNodeInternal(agentId, source.getId());
+                    registerAfterCommit(() -> {
+                        luceneWriter.addNode(agentId, savedTarget, targetVector);
+                        luceneWriter.addRelations(agentId, indexedRelations);
+                        luceneWriter.deleteNode(agentId, source.getId());
+                        luceneWriter.commit(agentId);
+                    }, databaseCommitted);
+                    return null;
+                });
+                return MemoryConsolidationMergeResult.MERGED;
+            } catch (RuntimeException e) {
+                if (databaseCommitted.get()) {
+                    return MemoryConsolidationMergeResult.INDEX_FAILED;
+                }
+                throw e;
+            }
+        } finally {
+            unlock(agentId);
+        }
+    }
+
+    /**
+     * 清扫历史遗留的无关系实体；正常节点删除仍使用 deleteNodeInternal 的局部清理。
+     */
+    public int cleanupOrphanEntities(Long agentId) {
+        ensureAgentExists(agentId);
+        lock(agentId);
+        try {
+            return transactionTemplate.execute(status -> {
+                List<Long> orphanIds = memoryEntityRepository.findOrphanIdsByAgentId(agentId);
+                if (!orphanIds.isEmpty()) {
+                    memoryEntityRepository.deleteAllById(orphanIds);
+                }
+                return orphanIds.size();
+            });
+        } finally {
+            unlock(agentId);
+        }
+    }
+
+    private boolean matchesSnapshot(MemoryNode node, MemoryNodeDTO snapshot) {
+        return node != null && Objects.equals(node.getUpdatedAt(), snapshot.getUpdatedAt())
+                && Objects.equals(node.getContent(), snapshot.getContent())
+                && Objects.equals(node.getType(), snapshot.getType());
+    }
+
+    private static String relationKey(MemoryNodeEntity relation) {
+        return relation.getEntityId() + "\0" + relation.getDescription().trim();
+    }
+
+    private MemoryNodeEntity copyRelation(MemoryNodeEntity source, Long targetNodeId, long now) {
+        MemoryNodeEntity copy = new MemoryNodeEntity();
+        copy.setAgentId(source.getAgentId());
+        copy.setNodeId(targetNodeId);
+        copy.setEntityId(source.getEntityId());
+        copy.setDescription(source.getDescription());
+        copy.setLastAccessedAt(source.getLastAccessedAt());
+        copy.setCreatedAt(source.getCreatedAt());
+        copy.setUpdatedAt(now);
+        return copy;
     }
 
     /**
@@ -347,17 +495,19 @@ public class MemoryService {
         Long agentId = node.getAgentId();
         lock(agentId);
         try {
-            String newContent = content != null ? content : node.getContent();
+            MemoryNode lockedNode = memoryNodeRepository.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("记忆不存在"));
+            String newContent = content != null ? content : lockedNode.getContent();
             float[] vector = embedSingle(agentId, newContent);
             transactionTemplate.execute(status -> {
                 if (type != null) {
-                    node.setType(type);
+                    lockedNode.setType(type);
                 }
-                node.setContent(newContent);
-                node.setUpdatedAt(System.currentTimeMillis());
-                memoryNodeRepository.save(node);
+                lockedNode.setContent(newContent);
+                lockedNode.setUpdatedAt(System.currentTimeMillis());
+                memoryNodeRepository.save(lockedNode);
                 registerAfterCommit(() -> {
-                    luceneWriter.addNode(agentId, node, vector);
+                    luceneWriter.addNode(agentId, lockedNode, vector);
                     luceneWriter.commit(agentId);
                 });
                 return null;
@@ -629,9 +779,16 @@ public class MemoryService {
     }
 
     private void registerAfterCommit(Runnable action) {
+        registerAfterCommit(action, null);
+    }
+
+    private void registerAfterCommit(Runnable action, AtomicBoolean databaseCommitted) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
+                if (databaseCommitted != null) {
+                    databaseCommitted.set(true);
+                }
                 try {
                     action.run();
                 } catch (Exception e) {

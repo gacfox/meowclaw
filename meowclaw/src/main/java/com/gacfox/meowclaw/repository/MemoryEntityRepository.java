@@ -18,6 +18,16 @@ public interface MemoryEntityRepository extends JpaRepository<MemoryEntity, Long
 
     List<MemoryEntity> findByAgentIdAndNameIn(Long agentId, Collection<String> names);
 
+    @Query("""
+            select e.id
+            from MemoryEntity e
+            where e.agentId = :agentId
+              and not exists (
+                  select 1 from MemoryNodeEntity r where r.entityId = e.id
+              )
+            """)
+    List<Long> findOrphanIdsByAgentId(@Param("agentId") Long agentId);
+
     @Modifying
     @Query("update MemoryEntity e set e.lastAccessedAt = :ts where e.id in :ids")
     void updateLastAccessedIn(@Param("ids") Collection<Long> ids, @Param("ts") Long ts);
