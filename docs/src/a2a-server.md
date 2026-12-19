@@ -2,19 +2,6 @@
 
 Meowclaw 可以将现有智能体通过 **Agent2Agent（A2A）v1.0** 协议开放给其他 Agent、工作流或 harness 系统。协议处理基于官方 `a2a-java` SDK 和 Spring MVC 集成，不需要调用方了解 Meowclaw 私有 API。
 
-## 首版能力
-
-- A2A v1.0，JSON-RPC 2.0 与 SSE。
-- 每个智能体独立的 AgentCard 和 JSON-RPC 地址。
-- 一个全局 API Key 鉴权所有智能体及任务。
-- 文本 `message/send` 与 `message/stream`。
-- `tasks/get`、`tasks/list`、`tasks/cancel`、`tasks/resubscribe`。
-- 同一 `contextId` 的多轮对话复用 Meowclaw 会话历史。
-- Task 数据持久化，服务重启后仍可查询。
-- A2A 会话与定时任务一样使用“无限制模式”无人值守执行，不触发人工审批。
-
-首版不支持 REST、gRPC、A2A v0.3、Push Notification、Extended AgentCard、文件及结构化数据 Part。非文本输入会返回标准内容类型不支持错误。原始思考内容、系统提示词、模型密钥和工具原始参数不会通过 AgentCard 或 Artifact 暴露。
-
 ## 开启服务
 
 进入“系统配置 → A2A 服务”：
